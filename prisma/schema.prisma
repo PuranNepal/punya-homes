@@ -1,0 +1,17 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Fictional demo listings used only by MockPropertyProvider. Never real MLS data.
+model DemoListing {
+  id        String   @id /// listingId, e.g. "demo-0001"
+  mlsId     String   @unique
+  data      Json /// full Listing; validated with listingSchema on read
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
