@@ -31,6 +31,8 @@ const schema = z.object({
     z.string().min(8, { message: "must be at least 8 characters" }).optional(),
   ),
   LAUNCH_APPROVED: strictBoolean,
+  MOCK_LATENCY_MS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(10_000).default(0)),
+  MOCK_FAILURE_RATE: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1).default(0)),
 });
 
 export type AppEnv = {
@@ -42,6 +44,10 @@ export type AppEnv = {
   PUBLIC_ACCESS: "private" | "public";
   SITE_ACCESS_PASSWORD: string | undefined;
   LAUNCH_APPROVED: boolean;
+  /** Development only: simulated provider latency (ms). */
+  MOCK_LATENCY_MS: number;
+  /** Development only: probability (0–1) that a provider call fails. */
+  MOCK_FAILURE_RATE: number;
 };
 
 export class EnvError extends Error {
@@ -70,6 +76,8 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     PUBLIC_ACCESS: d.PUBLIC_ACCESS,
     SITE_ACCESS_PASSWORD: d.SITE_ACCESS_PASSWORD,
     LAUNCH_APPROVED: d.LAUNCH_APPROVED,
+    MOCK_LATENCY_MS: d.MOCK_LATENCY_MS,
+    MOCK_FAILURE_RATE: d.MOCK_FAILURE_RATE,
   };
 }
 

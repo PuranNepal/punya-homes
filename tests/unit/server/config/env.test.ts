@@ -22,7 +22,18 @@ describe("parseEnv", () => {
       PUBLIC_ACCESS: "private",
       SITE_ACCESS_PASSWORD: undefined,
       LAUNCH_APPROVED: false,
+      MOCK_LATENCY_MS: 0,
+      MOCK_FAILURE_RATE: 0,
     });
+  });
+
+  test("mock simulation values are parsed and range-checked", () => {
+    expect(parseEnv({ MOCK_LATENCY_MS: "250", MOCK_FAILURE_RATE: "0.5" })).toMatchObject({
+      MOCK_LATENCY_MS: 250,
+      MOCK_FAILURE_RATE: 0.5,
+    });
+    expect(issuesOf({ MOCK_FAILURE_RATE: "2" }).join(" ")).toContain("MOCK_FAILURE_RATE");
+    expect(issuesOf({ MOCK_LATENCY_MS: "-1" }).join(" ")).toContain("MOCK_LATENCY_MS");
   });
 
   test("boolean flag accepts exact 'true'", () => {

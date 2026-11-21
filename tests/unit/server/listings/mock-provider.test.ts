@@ -5,7 +5,6 @@ import { createListingService } from "@/server/listings/listing-service";
 import { generateDemoListings } from "@/server/listings/mock/generate";
 import { StaticDemoListingSource } from "@/server/listings/mock/demo-source";
 import { MockPropertyProvider } from "@/server/listings/mock/mock-provider";
-import { NotImplementedError } from "@/server/listings/provider";
 
 const listings = generateDemoListings({
   seed: 20261121,
@@ -38,9 +37,6 @@ describe("MockPropertyProvider", () => {
     expect(await provider.getListingStatus("nope")).toBe("unknown");
   });
 
-  test("search is not implemented until Phase 2", async () => {
-    await expect(provider.searchProperties({})).rejects.toBeInstanceOf(NotImplementedError);
-  });
 });
 
 describe("listing service", () => {
