@@ -19,7 +19,7 @@ export function SortSelect({ parsed }: { parsed: ParsedSearch }) {
   function onChange(sort: SortOption) {
     const next: ParsedSearch = { ...parsed, criteria: { ...parsed.criteria, sort, page: 1 } };
     const qs = toQueryString(next);
-    startTransition(() => router.replace(qs ? `/search?${qs}` : "/search", { scroll: false }));
+    startTransition(() => router.push(qs ? `/search?${qs}` : "/search", { scroll: false }));
   }
 
   return (

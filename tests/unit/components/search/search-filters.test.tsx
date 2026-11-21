@@ -6,8 +6,8 @@ import type { FilterOptions } from "@/domain/search";
 import { parseSearchParams } from "@/domain/search-params";
 import { buildFilterOptions } from "@/server/listings/mock/search";
 
-const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const countSearchResults = vi.fn<(query: string) => Promise<number>>(async () => 7);
 vi.mock("@/app/search/actions", () => ({ countSearchResults: (q: string) => countSearchResults(q) }));
 
@@ -20,7 +20,7 @@ const renderFilters = (raw: Record<string, string> = {}, opts: FilterOptions = o
   render(<SearchFilters parsed={parsed(raw)} options={opts} locationSuggestions={["Franklin", "37064"]} />);
 
 beforeEach(() => {
-  replace.mockClear();
+  push.mockClear();
   countSearchResults.mockClear();
 });
 afterEach(() => vi.useRealTimers());
@@ -30,14 +30,14 @@ describe("SearchFilters (live)", () => {
     const user = userEvent.setup();
     renderFilters();
     await user.selectOptions(screen.getByLabelText("Bedrooms"), "3");
-    expect(replace).toHaveBeenLastCalledWith("/search?beds=3", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith("/search?beds=3", { scroll: false });
   });
 
   test("changing a filter keeps others and resets the page", async () => {
     const user = userEvent.setup();
     renderFilters({ city: "franklin", page: "3" });
     await user.selectOptions(screen.getByLabelText("Bathrooms"), "2");
-    expect(replace).toHaveBeenLastCalledWith("/search?city=franklin&baths=2", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith("/search?city=franklin&baths=2", { scroll: false });
   });
 
   test("typing a location is debounced", async () => {
@@ -45,12 +45,12 @@ describe("SearchFilters (live)", () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderFilters();
     await user.type(screen.getByRole("combobox", { name: "Location" }), "Frank");
-    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     await act(async () => {
       vi.advanceTimersByTime(400);
     });
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenLastCalledWith("/search?q=Frank", { scroll: false });
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenLastCalledWith("/search?q=Frank", { scroll: false });
   });
 
   test("unsupported filters are not shown", () => {
@@ -65,7 +65,7 @@ describe("SearchFilters (live)", () => {
     renderFilters();
     await user.click(screen.getByRole("checkbox", { name: "Condominium" }));
     await user.click(screen.getByRole("checkbox", { name: "Single-family" }));
-    expect(replace).toHaveBeenLastCalledWith("/search?types=single_family,condo", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith("/search?types=single_family,condo", { scroll: false });
   });
 
   test("Land appears only when the provider supports it", () => {
@@ -77,14 +77,14 @@ describe("SearchFilters (live)", () => {
     const user = userEvent.setup();
     renderFilters({ beds: "3", city: "franklin" });
     await user.click(screen.getByRole("button", { name: "Clear all" }));
-    expect(replace).toHaveBeenLastCalledWith("/search", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith("/search", { scroll: false });
   });
 
   test("a selected city shows as a removable tag", async () => {
     const user = userEvent.setup();
     renderFilters({ city: "mount-juliet", beds: "2" });
     await user.click(screen.getByRole("button", { name: "Remove city: Mount Juliet" }));
-    expect(replace).toHaveBeenLastCalledWith("/search?beds=2", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith("/search?beds=2", { scroll: false });
   });
 
   test("controls reflect the URL", () => {
@@ -102,11 +102,11 @@ describe("FilterSheet (mobile, staged)", () => {
     await user.click(screen.getByRole("button", { name: /^Filters/ }));
     const dialog = screen.getByRole("dialog", { name: "Filters" });
     await user.selectOptions(within(dialog).getByLabelText("Bedrooms"), "3");
-    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     expect(countSearchResults).toHaveBeenLastCalledWith("beds=3");
     const show = await within(dialog).findByRole("button", { name: "Show 7 homes" });
     await user.click(show);
-    expect(replace).toHaveBeenLastCalledWith("/search?beds=3", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith("/search?beds=3", { scroll: false });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -116,7 +116,7 @@ describe("FilterSheet (mobile, staged)", () => {
     await user.click(screen.getByRole("button", { name: /^Filters/ }));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   test("the Filters button shows how many filters are active", () => {

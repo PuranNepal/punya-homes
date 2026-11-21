@@ -8,8 +8,8 @@ import { parseSearchParams } from "@/domain/search-params";
 import { parseEnv } from "@/server/config/env";
 import { generateDemoListings } from "@/server/listings/mock/generate";
 
-const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 import { resolveTileConfig, toMapPins } from "@/components/search/map-pins";
 import { ViewToggle } from "@/components/search/ViewToggle";
@@ -71,6 +71,6 @@ describe("ViewToggle", () => {
     render(<ViewToggle parsed={parseSearchParams({ city: "franklin" }, MARKETS)} />);
     expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: "Map" }));
-    expect(replace).toHaveBeenLastCalledWith("/search?city=franklin&view=map", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith("/search?city=franklin&view=map", { scroll: false });
   });
 });

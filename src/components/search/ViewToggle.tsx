@@ -11,7 +11,7 @@ export function ViewToggle({ parsed }: { parsed: ParsedSearch }) {
   const [, startTransition] = useTransition();
 
   function show(view: SearchView) {
-    startTransition(() => router.replace(searchHref({ ...parsed, view }), { scroll: false }));
+    startTransition(() => router.push(searchHref({ ...parsed, view }), { scroll: false }));
   }
 
   return (

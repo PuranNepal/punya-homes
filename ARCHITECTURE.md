@@ -27,7 +27,7 @@
 | Rate limiting | `RateLimiter` interface. Dev: in-memory. Prod: Postgres-backed or Redis | No extra infra until needed | Recommended |
 | Spam prevention | Honeypot + minimum-time check + rate limit; optional Cloudflare Turnstile | Free, low friction | Recommended |
 | Tests | **Vitest** (unit/contract), **Testing Library** (components), **Playwright** (e2e) | Standard, fast | Recommended |
-| Local infra | **Docker Compose**: Postgres + Mailpit | Postgres isn't installed locally; Docker is | Recommended |
+| Local infra | **Prisma local Postgres** (`prisma dev`) now; Mailpit for email in Phase 3 | Docker Desktop needs WSL, which is not installed | Decided (Phase 2) |
 | Hosting | Vercel, Render, Fly.io, or similar + managed Postgres (Neon, Supabase, Render) | Decide based on IDX data-security terms and cost | Undecided (D1) |
 
 Exact package versions are pinned when scaffolding (Phase 1), not here.
@@ -110,7 +110,7 @@ Non-secret business and compliance settings (brokerage name and phone, agent nam
 
 When the app starts:
 
-- `PUBLIC_ACCESS=public` requires **all** of the following, or the app refuses to start:
+- `PUBLIC_ACCESS=public` takes effect only when **all** of the following hold; otherwise the app logs a warning at startup and **stays private** (only an `authorized_idx` misconfiguration refuses to start):
   - `APP_MODE=production`
   - `LAUNCH_APPROVED=true`
   - `PROPERTY_DATA_PROVIDER` is not `mock`

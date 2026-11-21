@@ -4,19 +4,33 @@
 
 - Node.js 24+ and pnpm (`corepack enable` or install pnpm 11+)
 - Git
-- Docker Desktop (needed from Phase 2 for the local database and email catcher)
+- No Docker needed: the local database is Prisma's built-in Postgres server (`prisma dev`, a real PostgreSQL 17 that runs inside Node).
 
 ## First run
 
 ```bash
-pnpm install
+pnpm install          # also generates the Prisma client and copies the map worker
 cp .env.example .env.local
+pnpm db:up            # start the local Postgres server (runs in the background)
+pnpm db:migrate       # create the tables
+pnpm db:seed          # load the 120 fictional demo listings
 pnpm dev
 ```
 
 Open http://localhost:3000.
 
 The defaults in `.env.example` are safe: development mode, fictional demo listings, private access.
+
+If `pnpm db:up` prints different ports than the defaults, copy the **TCP** URLs from `pnpm exec prisma dev ls` into `DATABASE_URL` and `SHADOW_DATABASE_URL` in `.env.local`.
+
+## Database commands
+
+| Command | What it does |
+|---|---|
+| `pnpm db:up` / `pnpm db:down` | Start / stop the local Postgres server |
+| `pnpm db:migrate` | Apply schema changes (creates a migration in development) |
+| `pnpm db:seed` | Insert or refresh the demo listings (safe to repeat) |
+| `pnpm db:reset` | Wipe the database, re-apply migrations, and re-seed |
 
 ## What the banners mean
 
@@ -32,11 +46,18 @@ The defaults in `.env.example` are safe: development mode, fictional demo listin
 - Everywhere else (`pnpm start`, any deployed demo, any host), `SITE_ACCESS_PASSWORD` is required. Without it, the site returns 503 and serves nothing. The decision does not trust the request's Host header.
 - With a password set, the browser asks for it (any username).
 
+## Search and map
+
+- `/search` reads every filter from the address bar, so searches can be shared and the Back button works.
+- The map uses OpenStreetMap's public tiles in development only (light use). Production needs an approved tile provider in `MAP_TILE_URL` / `MAP_TILE_ATTRIBUTION`; without one the map view is hidden.
+- `MOCK_LATENCY_MS` and `MOCK_FAILURE_RATE` in `.env.local` simulate a slow or failing listing provider (development only).
+
 ## Tests
 
 ```bash
 pnpm test          # unit and component tests (Vitest)
-pnpm test:e2e      # end-to-end tests on desktop, phone, and tablet (Playwright; starts the dev server)
+pnpm test:db       # database tests (needs pnpm db:up)
+pnpm test:e2e      # end-to-end tests on desktop, phone, and tablet (needs pnpm db:up; starts the dev server)
 pnpm lint
 pnpm typecheck
 pnpm build
@@ -44,7 +65,15 @@ pnpm build
 
 The first e2e run needs browsers: `pnpm exec playwright install chromium webkit`.
 
+### Manual check: database down
+
+1. `pnpm db:down`
+2. Open `/search`: it shows **We couldn't load homes right now.** with a **Try again** button.
+3. Open `/`: the page still loads and the featured section shows **Featured homes will appear here.**
+4. `pnpm db:up` and reload.
+
 ## Troubleshooting
 
 - **Styles look wrong after editing `globals.css`:** stop the dev server, delete `.next/`, and start it again.
 - **The page keeps reloading by itself (dev server log shows "HMR hash mismatch"):** the dev build folder is stale. Stop the dev server, delete `.next/dev/`, and start it again. Avoid running `pnpm build` while `pnpm dev` is running.
+- **Map shows "Worker failed to load":** run `pnpm install` (or `node scripts/copy-maplibre-worker.mjs`) to copy the map worker into `public/vendor/`.

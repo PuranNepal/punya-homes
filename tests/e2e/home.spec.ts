@@ -40,7 +40,7 @@ test.describe("homepage (private development mode)", () => {
 
   test("location card opens search with that city", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /Brentwood/ }).click();
+    await page.getByRole("region", { name: /Popular locations/ }).getByRole("link", { name: /Brentwood/ }).click();
     await expect(page).toHaveURL(/\/search\?city=brentwood$/);
   });
 

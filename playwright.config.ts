@@ -11,7 +11,8 @@ export default defineConfig({
     { name: "tablet", use: { ...devices["iPad (gen 7)"] } },
   ],
   webServer: {
-    command: "pnpm dev",
+    // The database must be running first: pnpm db:up
+    command: "pnpm db:seed && pnpm dev",
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 120_000,

@@ -44,7 +44,7 @@ export function FilterSheet({ parsed, options, locationSuggestions, total }: Pro
   }
 
   function apply() {
-    router.replace(searchHref({ ...parsed, criteria: draft }), { scroll: false });
+    router.push(searchHref({ ...parsed, criteria: draft }), { scroll: false });
     setOpen(false);
   }
 

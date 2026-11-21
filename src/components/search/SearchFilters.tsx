@@ -25,13 +25,13 @@ export function SearchFilters({ parsed, options, locationSuggestions }: Props) {
     latest.current = applyPatch(latest.current, patch);
     setCriteria(latest.current);
     const href = searchHref({ ...parsed, criteria: latest.current });
-    startTransition(() => router.replace(href, { scroll: false }));
+    startTransition(() => router.push(href, { scroll: false }));
   }
 
   function clearAll() {
     latest.current = {};
     setCriteria({});
-    startTransition(() => router.replace("/search", { scroll: false }));
+    startTransition(() => router.push("/search", { scroll: false }));
   }
 
   return (

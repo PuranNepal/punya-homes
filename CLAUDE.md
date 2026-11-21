@@ -33,7 +33,7 @@ A buyer lead-generation real estate website for Punya Nepal, REALTOR®, operatin
 
 ## Stack (see ARCHITECTURE.md)
 
-Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL + Prisma · Auth.js (admin sign-in only) · Zod · Vitest + Testing Library + Playwright · Docker Compose for local Postgres and Mailpit.
+Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL + Prisma · Auth.js (admin sign-in only) · Zod · Vitest + Testing Library + Playwright · Prisma 7 local Postgres (`prisma dev`) for development (Docker Desktop cannot run on this machine without WSL).
 
 ## Conventions
 
@@ -47,9 +47,11 @@ Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL 
 ## Commands
 
 ```bash
+pnpm db:up        # local Postgres (prisma dev; no Docker) — then db:migrate, db:seed
 pnpm dev          # local site at http://localhost:3000 (private, demo data)
 pnpm test         # Vitest unit/component tests
-pnpm test:e2e     # Playwright e2e (desktop, phone, tablet)
+pnpm test:db      # integration tests against the local database
+pnpm test:e2e     # Playwright e2e (desktop, phone, tablet; needs db:up)
 pnpm lint
 pnpm typecheck    # next typegen && tsc --noEmit
 pnpm build
