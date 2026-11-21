@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { DetailSections } from "@/components/listing-detail/DetailSections";
 import { FactsGrid } from "@/components/listing-detail/FactsGrid";
-import { ListingImage } from "@/components/listings/ListingImage";
+import { ListingGallery } from "@/components/listing-detail/ListingGallery";
 import { Badge } from "@/components/ui/Badge";
 import { Container } from "@/components/ui/Container";
 import { decodeListingId, formatPrice, formatStatus, listingPath, listingSlug } from "@/domain/format";
@@ -27,10 +27,7 @@ export default async function ListingPage({ params }: PageProps<"/homes/[id]/[sl
     <Container className="py-8">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
-          {/* Gallery slot (Task 2 replaces this with the photo gallery). */}
-          <div className="overflow-hidden rounded-2xl">
-            <ListingImage media={listing.media[0]} priority />
-          </div>
+          <ListingGallery media={listing.media} title={address.displayAddress ? address.line1 : "Home"} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={listing.status === "active" ? "success" : "neutral"}>{formatStatus(listing.status)}</Badge>
