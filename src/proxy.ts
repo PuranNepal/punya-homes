@@ -13,6 +13,8 @@ export function proxy(request: NextRequest) {
     {
       host: request.headers.get("host") ?? "",
       authorization: request.headers.get("authorization"),
+      // `next start` and hosting platforms always run with NODE_ENV=production.
+      devServer: process.env.NODE_ENV === "development",
     },
     env,
     resolveAccess(env, SITE_DEFAULTS),

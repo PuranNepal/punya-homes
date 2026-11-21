@@ -25,6 +25,6 @@ export async function GET(_request: Request, ctx: { params: Promise<{ file: stri
     label: listing.mlsId ?? listingId!,
   });
   return new Response(svg, {
-    headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" },
+    headers: { "Content-Type": "image/svg+xml", "Cache-Control": "private, max-age=86400" },
   });
 }

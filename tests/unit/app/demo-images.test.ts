@@ -15,6 +15,7 @@ describe("demo image route", () => {
     const res = await call("demo-0001-1.svg");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/svg+xml");
+    expect(res.headers.get("cache-control")).toMatch(/^private/);
     expect(await res.text()).toContain("Illustration");
   });
 

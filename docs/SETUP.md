@@ -28,8 +28,8 @@ The defaults in `.env.example` are safe: development mode, fictional demo listin
 
 ## Private gate
 
-- On `localhost` with no `SITE_ACCESS_PASSWORD`, the site opens directly.
-- On any other host (for example a deployed demo), `SITE_ACCESS_PASSWORD` is required. Without it, the site returns 503 and serves nothing.
+- Running `pnpm dev` on `localhost` with no `SITE_ACCESS_PASSWORD`, the site opens directly.
+- Everywhere else (`pnpm start`, any deployed demo, any host), `SITE_ACCESS_PASSWORD` is required. Without it, the site returns 503 and serves nothing. The decision does not trust the request's Host header.
 - With a password set, the browser asks for it (any username).
 
 ## Tests

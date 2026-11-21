@@ -18,7 +18,10 @@ const publicEnv: AppEnv = {
   PUBLIC_ACCESS: "public",
   LAUNCH_APPROVED: true,
 };
-const basic = (password: string) => `Basic ${btoa(`anyone:${password}`)}`;
+const basic = (password: string) => {
+  const bytes = new TextEncoder().encode(`anyone:${password}`);
+  return `Basic ${btoa(String.fromCharCode(...bytes))}`;
+};
 
 describe("resolveAccess", () => {
   test("defaults resolve private with reasons", () => {
@@ -64,25 +67,41 @@ describe("decideAccess", () => {
   const withPw = { ...defaults, SITE_ACCESS_PASSWORD: "family-demo-2026" };
 
   test("localhost without password is allowed with noindex", () => {
-    expect(decideAccess({ host: "localhost:3000", authorization: null }, defaults, priv)).toEqual({
+    expect(decideAccess({ host: "localhost:3000", authorization: null, devServer: true }, defaults, priv)).toEqual({
       action: "allow",
       headers: { "X-Robots-Tag": "noindex, nofollow" },
     });
   });
 
   test.each(["127.0.0.1:3000", "[::1]:3000"])("%s counts as local", (host) => {
-    expect(decideAccess({ host, authorization: null }, defaults, priv).action).toBe("allow");
+    expect(decideAccess({ host, authorization: null, devServer: true }, defaults, priv).action).toBe("allow");
+  });
+
+  test("production server never skips the password, even for a localhost Host header", () => {
+    expect(
+      decideAccess({ host: "localhost:3000", authorization: null, devServer: false }, defaults, priv),
+    ).toEqual({ action: "misconfigured" });
+  });
+
+  test("non-ASCII password can be entered", () => {
+    const env = { ...defaults, SITE_ACCESS_PASSWORD: "नेपाल-घर-2026" };
+    const d = decideAccess(
+      { host: "demo.example.app", authorization: basic("नेपाल-घर-2026"), devServer: false },
+      env,
+      priv,
+    );
+    expect(d.action).toBe("allow");
   });
 
   test("deployed host without password is misconfigured", () => {
     expect(
-      decideAccess({ host: "demo.example.app", authorization: null }, defaults, priv),
+      decideAccess({ host: "demo.example.app", authorization: null, devServer: true }, defaults, priv),
     ).toEqual({ action: "misconfigured" });
   });
 
   test("correct password is allowed", () => {
     const d = decideAccess(
-      { host: "demo.example.app", authorization: basic("family-demo-2026") },
+      { host: "demo.example.app", authorization: basic("family-demo-2026"), devServer: true },
       withPw,
       priv,
     );
@@ -90,24 +109,24 @@ describe("decideAccess", () => {
   });
 
   test("wrong password is challenged", () => {
-    const d = decideAccess({ host: "demo.example.app", authorization: basic("nope") }, withPw, priv);
+    const d = decideAccess({ host: "demo.example.app", authorization: basic("nope"), devServer: true }, withPw, priv);
     expect(d).toEqual({ action: "challenge" });
   });
 
   test("missing credentials are challenged, even on localhost", () => {
-    expect(decideAccess({ host: "localhost:3000", authorization: null }, withPw, priv)).toEqual({
+    expect(decideAccess({ host: "localhost:3000", authorization: null, devServer: true }, withPw, priv)).toEqual({
       action: "challenge",
     });
   });
 
   test("malformed credentials are challenged without throwing", () => {
-    const d = decideAccess({ host: "demo.example.app", authorization: "Basic %%%" }, withPw, priv);
+    const d = decideAccess({ host: "demo.example.app", authorization: "Basic %%%", devServer: true }, withPw, priv);
     expect(d).toEqual({ action: "challenge" });
   });
 
   test("public access sends no noindex header", () => {
     const pub = resolveAccess(publicEnv, complete);
-    expect(decideAccess({ host: "punyahomes.example", authorization: null }, publicEnv, pub)).toEqual({
+    expect(decideAccess({ host: "punyahomes.example", authorization: null, devServer: true }, publicEnv, pub)).toEqual({
       action: "allow",
       headers: {},
     });
