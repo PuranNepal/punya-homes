@@ -1,0 +1,65 @@
+import { describe, expect, test } from "vitest";
+import { SITE_DEFAULTS } from "@/config/site-defaults";
+import {
+  agentNotificationEmail,
+  visitorConfirmationEmail,
+  type InquiryEmailData,
+} from "@/server/email/templates";
+
+const data: InquiryEmailData = {
+  kind: "SHOWING_REQUEST",
+  leadName: "Jordan Lee",
+  email: "jordan@example.com",
+  phone: "(615) 555-0100",
+  message: "Hello",
+  listing: { mlsId: "DEMO-0001", line1: "1 Main St", city: "Nashville", postalCode: "37201", price: 500000 },
+  listingFound: true,
+  showing: { preferredDate: "2026-11-28", preferredTime: "afternoon" },
+  preferences: null,
+  marketingConsent: false,
+  receivedAt: new Date("2026-11-21T18:00:00Z"),
+};
+
+describe("email templates", () => {
+  test("agent subject for a showing", () => {
+    expect(agentNotificationEmail(data, SITE_DEFAULTS).subject).toBe("New showing request: Jordan Lee");
+  });
+
+  test("agent email includes listing, MLS number, consent and Chicago time", () => {
+    const m = agentNotificationEmail(data, SITE_DEFAULTS);
+    expect(m.text).toContain("DEMO-0001");
+    expect(m.text).toContain("Marketing consent: No");
+    expect(m.text).toContain("12:00");
+  });
+
+  test("agent email warns when the listing was not found", () => {
+    const m = agentNotificationEmail({ ...data, listingFound: false }, SITE_DEFAULTS);
+    expect(m.text).toContain("could not be found");
+  });
+
+  test("names are HTML-escaped", () => {
+    const m = agentNotificationEmail({ ...data, leadName: "<script>" }, SITE_DEFAULTS);
+    expect(m.html).toContain("&lt;script&gt;");
+    expect(m.html).not.toContain("<script>");
+  });
+
+  test("visitor email has the success sentence and brokerage, no marketing", () => {
+    const m = visitorConfirmationEmail(data, SITE_DEFAULTS);
+    expect(m.subject).toBe("We received your request — Punya Homes");
+    expect(m.text).toContain(
+      "Your showing request has been received. Punya will contact you to confirm availability.",
+    );
+    expect(m.text).toContain("Realty ONE Group Music City");
+    expect(m.html).toContain("Realty ONE Group Music City");
+    expect(m.text.toLowerCase()).not.toContain("newsletter");
+    expect(m.html.toLowerCase()).not.toContain("newsletter");
+  });
+
+  test("other kinds use the generic success sentence; brokerage phone only when set", () => {
+    const m = visitorConfirmationEmail({ ...data, kind: "CONTACT", showing: null }, SITE_DEFAULTS);
+    expect(m.text).toContain("Thank you — your message has been sent. Punya will get back to you soon.");
+    expect(m.text).not.toContain("Phone");
+    const withPhone = visitorConfirmationEmail(data, { ...SITE_DEFAULTS, brokeragePhone: "615-555-0199" });
+    expect(withPhone.text).toContain("615-555-0199");
+  });
+});

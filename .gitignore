@@ -49,3 +49,6 @@ next-env.d.ts
 /.superpowers/
 /src/generated/
 /public/vendor/
+
+# local dev mail
+/.dev-mail/

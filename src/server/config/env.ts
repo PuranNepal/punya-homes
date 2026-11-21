@@ -39,6 +39,9 @@ const schema = z.object({
     emptyToUndefined,
     z.string().min(32, { message: "must be at least 32 characters" }).optional(),
   ),
+  EMAIL_PROVIDER: optionalEnum(["file", "none"] as const),
+  EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().default("Punya Homes <no-reply@punyahomes.invalid>")),
+  AGENT_NOTIFICATION_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
 });
 
 export type AppEnv = {
@@ -59,6 +62,11 @@ export type AppEnv = {
   MAP_TILE_ATTRIBUTION: string | undefined;
   /** Signs form tokens and keys IP hashes. Required in production (>= 32 chars). */
   TOKEN_SIGNING_SECRET: string | undefined;
+  /** "file" writes messages to .dev-mail/ (development default); "none" sends nothing (production default until D3). */
+  EMAIL_PROVIDER: "file" | "none";
+  EMAIL_FROM: string;
+  /** Where agent notification emails go. Unset = notifications are skipped. */
+  AGENT_NOTIFICATION_EMAIL: string | undefined;
 };
 
 export class EnvError extends Error {
@@ -92,6 +100,9 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     MAP_TILE_URL: d.MAP_TILE_URL,
     MAP_TILE_ATTRIBUTION: d.MAP_TILE_ATTRIBUTION,
     TOKEN_SIGNING_SECRET: d.TOKEN_SIGNING_SECRET,
+    EMAIL_PROVIDER: d.EMAIL_PROVIDER ?? (d.APP_MODE === "production" ? "none" : "file"),
+    EMAIL_FROM: d.EMAIL_FROM,
+    AGENT_NOTIFICATION_EMAIL: d.AGENT_NOTIFICATION_EMAIL,
   };
 }
 

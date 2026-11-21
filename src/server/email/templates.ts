@@ -1,0 +1,135 @@
+import type { InquiryType } from "@/generated/prisma/client";
+import type { SiteSettings } from "@/config/site-defaults";
+import type { ListingSnapshot } from "@/server/leads/record-inquiry";
+import type { EmailMessage } from "./email-provider";
+
+export type InquiryEmailData = {
+  kind: InquiryType;
+  leadName: string;
+  email: string | null;
+  phone: string | null;
+  message: string | null;
+  listing: ListingSnapshot | null;
+  listingFound: boolean | null;
+  showing: { preferredDate: string; preferredTime: string } | null;
+  preferences: unknown;
+  marketingConsent: boolean;
+  receivedAt: Date;
+};
+
+type Built = Omit<EmailMessage, "to">;
+
+const KIND_LABEL: Record<InquiryType, string> = {
+  CONTACT: "contact message",
+  PROPERTY_INFO: "property info request",
+  QUESTION: "question",
+  SHOWING_REQUEST: "showing request",
+  CONSULTATION: "consultation request",
+};
+
+const ASKED_ABOUT: Record<InquiryType, string> = {
+  CONTACT: "a general message",
+  PROPERTY_INFO: "information about a property",
+  QUESTION: "a question",
+  SHOWING_REQUEST: "a showing",
+  CONSULTATION: "a consultation",
+};
+
+const SHOWING_SUCCESS = "Your showing request has been received. Punya will contact you to confirm availability.";
+const GENERIC_SUCCESS = "Thank you — your message has been sent. Punya will get back to you soon.";
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function chicagoTime(d: Date): string {
+  return `${new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(d)} (Central Time)`;
+}
+
+function listingLine(l: ListingSnapshot): string {
+  const parts = [l.line1, `${l.city} ${l.postalCode}`].filter(Boolean).join(", ");
+  const price = l.price === null ? "" : ` — $${l.price.toLocaleString("en-US")}`;
+  return `${parts}${price}`;
+}
+
+type Row = [label: string, value: string];
+
+function preferenceRows(prefs: unknown): Row[] {
+  if (!prefs || typeof prefs !== "object") return [];
+  return Object.entries(prefs as Record<string, unknown>)
+    .filter(([, v]) => v !== null && v !== undefined && v !== "")
+    .map(([k, v]) => [`Preference ${k}`, String(v)] as Row);
+}
+
+function brokerageLines(s: SiteSettings): string[] {
+  const lines = [s.agentDisplayName, s.agentTitle, s.brokerageName];
+  if (s.brokeragePhone) lines.push(`Phone: ${s.brokeragePhone}`);
+  return lines;
+}
+
+function render(heading: string, intro: string[], rows: Row[], warning: string | null, s: SiteSettings) {
+  const block = brokerageLines(s);
+  const textParts = [heading, "", ...intro];
+  if (warning) textParts.push("", `WARNING: ${warning}`);
+  if (rows.length) textParts.push("", ...rows.map(([k, v]) => `${k}: ${v}`));
+  textParts.push("", "--", ...block);
+
+  const htmlParts = [`<h2>${escapeHtml(heading)}</h2>`, ...intro.map((p) => `<p>${escapeHtml(p)}</p>`)];
+  if (warning) htmlParts.push(`<p><strong>Warning: ${escapeHtml(warning)}</strong></p>`);
+  if (rows.length) {
+    htmlParts.push(
+      "<table>" +
+        rows
+          .map(([k, v]) => `<tr><th align="left">${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`)
+          .join("") +
+        "</table>",
+    );
+  }
+  htmlParts.push("<hr>", `<p>${block.map(escapeHtml).join("<br>")}</p>`);
+  return { text: textParts.join("\n"), html: `<!doctype html><html><body>${htmlParts.join("")}</body></html>` };
+}
+
+export function agentNotificationEmail(d: InquiryEmailData, settings: SiteSettings): Built {
+  const rows: Row[] = [
+    ["Type", KIND_LABEL[d.kind]],
+    ["Name", d.leadName],
+    ["Email", d.email ?? "(not provided)"],
+    ["Phone", d.phone ?? "(not provided)"],
+    ["Message", d.message ?? "(none)"],
+  ];
+  if (d.listing) {
+    rows.push(["Listing", listingLine(d.listing)], ["MLS #", d.listing.mlsId ?? "(none)"]);
+  }
+  if (d.showing) {
+    rows.push(["Preferred date", d.showing.preferredDate], ["Preferred time", d.showing.preferredTime]);
+  }
+  rows.push(...preferenceRows(d.preferences));
+  rows.push(["Marketing consent", d.marketingConsent ? "Yes" : "No"], ["Received", chicagoTime(d.receivedAt)]);
+  const warning = d.listingFound === false ? "The listing could not be found when this request was received." : null;
+  const { text, html } = render(`New ${KIND_LABEL[d.kind]}`, [], rows, warning, settings);
+  return { subject: `New ${KIND_LABEL[d.kind]}: ${d.leadName}`, text, html, tag: "agent_notification" };
+}
+
+export function visitorConfirmationEmail(d: InquiryEmailData, settings: SiteSettings): Built {
+  const success = d.kind === "SHOWING_REQUEST" ? SHOWING_SUCCESS : GENERIC_SUCCESS;
+  const rows: Row[] = [["You asked about", ASKED_ABOUT[d.kind]]];
+  if (d.listing) rows.push(["Property", listingLine(d.listing)]);
+  if (d.showing) rows.push(["Preferred date", d.showing.preferredDate], ["Preferred time", d.showing.preferredTime]);
+  const { text, html } = render(
+    "We received your request",
+    [`Hi ${d.leadName},`, success],
+    rows,
+    null,
+    settings,
+  );
+  return { subject: "We received your request — Punya Homes", text, html, tag: "visitor_confirmation" };
+}

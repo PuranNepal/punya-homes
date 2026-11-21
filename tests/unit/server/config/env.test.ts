@@ -27,7 +27,16 @@ describe("parseEnv", () => {
       MAP_TILE_URL: undefined,
       MAP_TILE_ATTRIBUTION: undefined,
       TOKEN_SIGNING_SECRET: undefined,
+      EMAIL_PROVIDER: "file",
+      EMAIL_FROM: "Punya Homes <no-reply@punyahomes.invalid>",
+      AGENT_NOTIFICATION_EMAIL: undefined,
     });
+  });
+
+  test("EMAIL_PROVIDER defaults by mode and can be set explicitly", () => {
+    expect(parseEnv({ APP_MODE: "production" }).EMAIL_PROVIDER).toBe("none");
+    expect(parseEnv({ APP_MODE: "production", EMAIL_PROVIDER: "file" }).EMAIL_PROVIDER).toBe("file");
+    expect(issuesOf({ AGENT_NOTIFICATION_EMAIL: "nope" }).join(" ")).toContain("AGENT_NOTIFICATION_EMAIL");
   });
 
   test("mock simulation values are parsed and range-checked", () => {
