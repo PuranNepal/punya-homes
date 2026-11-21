@@ -96,8 +96,9 @@ export function paginate<T>(items: T[], page: number, pageSize: number) {
 }
 
 /** The mock supports every filter in the spec. */
-export function buildFilterOptions(markets: Market[]): FilterOptions {
+export function buildFilterOptions(markets: Market[], listings: Listing[] = []): FilterOptions {
   return {
+    neighborhoods: [...new Set(listings.map((l) => l.neighborhood).filter((n): n is string => Boolean(n)))].sort(),
     cities: markets.map((m) => ({ slug: m.slug, name: m.name })),
     propertyTypes: [...PROPERTY_TYPES],
     statuses: [...STATUS_OPTIONS],

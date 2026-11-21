@@ -47,3 +47,4 @@ The first e2e run needs browsers: `pnpm exec playwright install chromium webkit`
 ## Troubleshooting
 
 - **Styles look wrong after editing `globals.css`:** stop the dev server, delete `.next/`, and start it again.
+- **The page keeps reloading by itself (dev server log shows "HMR hash mismatch"):** the dev build folder is stale. Stop the dev server, delete `.next/dev/`, and start it again. Avoid running `pnpm build` while `pnpm dev` is running.

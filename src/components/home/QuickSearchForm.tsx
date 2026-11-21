@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Select, type SelectOption } from "@/components/ui/Select";
+import {
+  BATH_OPTIONS,
+  BED_OPTIONS,
+  MAX_PRICE_OPTIONS,
+  MIN_PRICE_OPTIONS,
+} from "@/components/search/options";
+import { Select } from "@/components/ui/Select";
 
 export type QuickSearchValues = {
   location?: string;
@@ -31,33 +37,6 @@ export function buildSearchHref(values: QuickSearchValues): string {
   const query = params.toString();
   return query ? `/search?${query}` : "/search";
 }
-
-const PRICE_STEPS = [
-  ...Array.from({ length: 10 }, (_, i) => (i + 1) * 100_000),
-  1_250_000,
-  1_500_000,
-  2_000_000,
-  3_000_000,
-];
-const priceLabel = (n: number) =>
-  n >= 1_000_000 ? `$${(n / 1_000_000).toString()}M` : `$${n / 1000}k`;
-
-const MIN_PRICE: SelectOption[] = [
-  { value: "", label: "No min" },
-  ...PRICE_STEPS.map((n) => ({ value: String(n), label: priceLabel(n) })),
-];
-const MAX_PRICE: SelectOption[] = [
-  { value: "", label: "No max" },
-  ...PRICE_STEPS.map((n) => ({ value: String(n), label: n === 3_000_000 ? "$3M+" : priceLabel(n) })),
-];
-const BEDS: SelectOption[] = [
-  { value: "", label: "Any" },
-  ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n}+` })),
-];
-const BATHS: SelectOption[] = [
-  { value: "", label: "Any" },
-  ...[1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n}+` })),
-];
 
 /**
  * Uncontrolled on purpose: values are read from the form when it is submitted, so text typed
@@ -96,10 +75,10 @@ export function QuickSearchForm() {
       <div className="col-span-2 lg:col-span-1">
         <Input name="q" label="Location" placeholder="City, ZIP, address, or neighborhood" />
       </div>
-      <Select name="minPrice" label="Min price" options={MIN_PRICE} defaultValue="" />
-      <Select name="maxPrice" label="Max price" options={MAX_PRICE} defaultValue="" />
-      <Select name="beds" label="Bedrooms" options={BEDS} defaultValue="" />
-      <Select name="baths" label="Bathrooms" options={BATHS} defaultValue="" />
+      <Select name="minPrice" label="Min price" options={MIN_PRICE_OPTIONS} defaultValue="" />
+      <Select name="maxPrice" label="Max price" options={MAX_PRICE_OPTIONS} defaultValue="" />
+      <Select name="beds" label="Bedrooms" options={BED_OPTIONS} defaultValue="" />
+      <Select name="baths" label="Bathrooms" options={BATH_OPTIONS} defaultValue="" />
       <Button type="submit" size="lg" className="col-span-2 lg:col-span-1">
         Search
       </Button>

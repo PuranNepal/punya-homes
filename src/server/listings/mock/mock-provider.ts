@@ -78,7 +78,6 @@ export class MockPropertyProvider implements PropertyDataProvider {
   }
 
   async getAvailableFilters(): Promise<FilterOptions> {
-    await this.load();
-    return buildFilterOptions(MARKETS);
+    return buildFilterOptions(MARKETS, await this.load());
   }
 }

@@ -140,3 +140,11 @@ describe("buildFilterOptions", () => {
     expect(Object.values(options.supports).every(Boolean)).toBe(true);
   });
 });
+
+describe("buildFilterOptions neighborhoods", () => {
+  test("lists each neighborhood once, sorted", () => {
+    const n = buildFilterOptions(MARKETS, all).neighborhoods;
+    expect(n.length).toBeGreaterThan(0);
+    expect(n).toEqual([...new Set(n)].sort());
+  });
+});

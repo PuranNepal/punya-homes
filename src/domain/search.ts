@@ -35,6 +35,8 @@ export type FilterOptions = {
   cities: { slug: string; name: string }[];
   propertyTypes: PropertyType[];
   statuses: ListingStatus[];
+  /** Neighborhood names for location suggestions (empty when the provider has none). */
+  neighborhoods: string[];
   supports: {
     neighborhood: boolean;
     address: boolean;
