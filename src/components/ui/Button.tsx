@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "secondary" | "ghost" | "gold";
+type Variant = "primary" | "secondary" | "ghost" | "gold" | "outlineLight";
 type Size = "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
@@ -10,6 +10,7 @@ const VARIANTS: Record<Variant, string> = {
   secondary: "border border-navy-900 bg-white text-navy-900 hover:bg-surface-muted",
   ghost: "text-navy-900 hover:bg-surface-muted",
   gold: "bg-gold-500 text-navy-900 hover:brightness-105",
+  outlineLight: "border border-white text-white hover:bg-white/10",
 };
 
 const SIZES: Record<Size, string> = {

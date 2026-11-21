@@ -15,16 +15,16 @@ export function Header({ settings, showPlaceholders }: { settings: SiteSettings;
         </Container>
       </div>
       <Container className="flex h-16 items-center justify-between gap-4">
-        <Link href="/" className="font-heading text-xl font-bold tracking-[0.2em] text-navy-900">
+        <Link href="/" className="whitespace-nowrap font-heading text-lg font-bold tracking-[0.12em] text-navy-900 sm:text-xl sm:tracking-[0.2em]">
           {settings.brandName}
         </Link>
-        <nav aria-label="Primary" className="hidden md:block">
+        <nav aria-label="Primary" className="hidden xl:block">
           <ul className="flex items-center gap-1 lg:gap-2">
             {NAV_ITEMS.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="rounded-full px-3 py-2 text-sm font-medium text-charcoal hover:bg-surface-muted hover:text-navy-900"
+                  className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-charcoal hover:bg-surface-muted hover:text-navy-900"
                 >
                   {item.label}
                 </Link>
@@ -33,9 +33,11 @@ export function Header({ settings, showPlaceholders }: { settings: SiteSettings;
           </ul>
         </nav>
         <div className="flex items-center gap-2">
-          <Button href="/search" variant="gold" className="hidden sm:inline-flex">
-            Find Your Home
-          </Button>
+          <span className="hidden sm:block">
+            <Button href="/search" variant="gold">
+              Find Your Home
+            </Button>
+          </span>
           <MobileMenu />
         </div>
       </Container>
