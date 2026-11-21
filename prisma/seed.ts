@@ -3,11 +3,9 @@ import { pathToFileURL } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { MARKETS } from "../src/config/markets";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { DEMO_COUNT, DEMO_REFERENCE_DATE, DEMO_SEED } from "../src/server/listings/mock/demo-constants";
 import { generateDemoListings } from "../src/server/listings/mock/generate";
 
-export const DEMO_SEED = 20261121;
-export const DEMO_COUNT = 120;
-export const DEMO_REFERENCE_DATE = "2026-11-01";
 
 /** Upserts the fictional demo listings. Safe to run repeatedly. Returns the number written. */
 export async function seedDemoListings(db: PrismaClient): Promise<number> {

@@ -1,4 +1,20 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { MARKETS } from "@/config/markets";
+import { generateDemoListings } from "@/server/listings/mock/generate";
+
+vi.mock("@/server/listings/listing-service", async () => {
+  const { createListingService } = await vi.importActual<typeof import("@/server/listings/listing-service")>(
+    "@/server/listings/listing-service",
+  );
+  const { MockPropertyProvider } = await import("@/server/listings/mock/mock-provider");
+  const { StaticDemoListingSource } = await import("@/server/listings/mock/demo-source");
+  const { getEnv } = await import("@/server/config/env");
+  const listings = generateDemoListings({ seed: 20261121, count: 120, markets: MARKETS, referenceDate: "2026-11-01" });
+  return {
+    getListingService: () => createListingService(new MockPropertyProvider(new StaticDemoListingSource(listings)), getEnv()),
+  };
+});
+
 import { GET } from "@/app/demo-images/[file]/route";
 import { __resetEnvCacheForTests } from "@/server/config/env";
 

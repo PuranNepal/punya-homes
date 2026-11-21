@@ -3,6 +3,7 @@ import { featuredMarkets, MARKETS } from "@/config/markets";
 import { parseEnv } from "@/server/config/env";
 import { createListingService } from "@/server/listings/listing-service";
 import { generateDemoListings } from "@/server/listings/mock/generate";
+import { StaticDemoListingSource } from "@/server/listings/mock/demo-source";
 import { MockPropertyProvider } from "@/server/listings/mock/mock-provider";
 import { NotImplementedError } from "@/server/listings/provider";
 
@@ -12,7 +13,7 @@ const listings = generateDemoListings({
   markets: MARKETS,
   referenceDate: "2026-11-01",
 });
-const provider = new MockPropertyProvider(listings);
+const provider = new MockPropertyProvider(new StaticDemoListingSource(listings));
 
 describe("MockPropertyProvider", () => {
   test("featured: one active listing per featured market, in order", async () => {
