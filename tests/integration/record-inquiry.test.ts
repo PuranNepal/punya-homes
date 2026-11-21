@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { validateInquiry } from "@/domain/inquiry";
 import { getDb } from "@/server/db/client";
 import { recordInquiry, type InquiryRecordInput } from "@/server/leads/record-inquiry";
 
@@ -95,21 +96,31 @@ describe("recordInquiry", () => {
     expect((await counts()).inquiries).toBe(1);
   });
 
-  test("same email in different case reuses the lead and never overwrites a phone", async () => {
-    const a = await recordInquiry(db, showingInput());
-    const b = await recordInquiry(
-      db,
-      showingInput({
-        kind: "question",
-        showing: undefined,
-        message: "Hello",
-        email: "  ADA@example.com ",
-        emailNormalized: "ada@example.com",
-        phone: "(512) 555-9999",
-        phoneNormalized: "+15125559999",
-        submissionToken: "token-2",
-      }),
-    );
+  test("same email in different case and spacing reuses the lead and never overwrites a phone", async () => {
+    // Both inputs go through the real validator, so normalization and its wiring are exercised end to end.
+    const validate = (form: Record<string, string>) => {
+      const result = validateInquiry(form, new Date("2026-11-21T12:00:00Z"));
+      if (!result.ok) throw new Error(`validation failed: ${JSON.stringify(result.errors)}`);
+      return result.value;
+    };
+    const first = validate({
+      kind: "question",
+      name: "Ada Buyer",
+      email: "ada@example.com",
+      phone: "(512) 555-0142",
+      message: "First",
+    });
+    const second = validate({
+      kind: "question",
+      name: "Ada B.",
+      email: "  Ada@Example.COM ",
+      phone: "(512) 555-9999",
+      message: "Second",
+    });
+    expect(second.emailNormalized).toBe(first.emailNormalized);
+
+    const a = await recordInquiry(db, { ...first, submissionToken: "token-1", ipHash: null, listing: null });
+    const b = await recordInquiry(db, { ...second, submissionToken: "token-2", ipHash: null, listing: null });
     expect(b.leadId).toBe(a.leadId);
     const c = await counts();
     expect(c.leads).toBe(1);
