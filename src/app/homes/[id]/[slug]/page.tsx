@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { DetailSections } from "@/components/listing-detail/DetailSections";
 import { FactsGrid } from "@/components/listing-detail/FactsGrid";
 import { ListingGallery } from "@/components/listing-detail/ListingGallery";
+import { SimilarHomes } from "@/components/listing-detail/SimilarHomes";
 import { Badge } from "@/components/ui/Badge";
 import { Container } from "@/components/ui/Container";
 import { decodeListingId, formatPrice, formatStatus, listingPath, listingSlug } from "@/domain/format";
@@ -50,6 +51,7 @@ export default async function ListingPage({ params }: PageProps<"/homes/[id]/[sl
           {/* Contact panel slot (Task 9 fills this). */}
         </aside>
       </div>
+      <SimilarHomes listings={await getListingService().getSimilar(listing)} />
     </Container>
   );
 }

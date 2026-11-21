@@ -20,6 +20,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/server/listings/listing-service", () => ({
   getListingService: () => ({
     getById: async (id: string) => all.find((l) => l.ref.listingId === id) ?? null,
+    getSimilar: async () => [],
   }),
 }));
 
