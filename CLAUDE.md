@@ -1,0 +1,49 @@
+# CLAUDE.md — Punya Homes
+
+Permanent instructions for anyone, human or AI, working in this repository. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) first.
+
+## What this is
+
+A buyer lead-generation real estate website for Punya Nepal, REALTOR®, operating under **Realty ONE Group Music City** (Middle Tennessee). "Punya Homes" is a working brand name, **not a brokerage**. The site is built privately with fictional data and later connected to an authorized Realtracs IDX provider.
+
+## Non-negotiable rules
+
+1. **Never publish or deploy publicly** unless the owner explicitly says so and the launch gate in [COMPLIANCE_CHECKLIST.md](COMPLIANCE_CHECKLIST.md) is complete.
+2. **Never connect to unauthorized MLS data.** No scraping of Realtracs, Zillow, Realtor.com, or any listing site.
+3. **Never invent third-party APIs.** Do not fabricate IDX, CRM, email, or map endpoints, auth schemes, or response formats. Implement vendor adapters only from the vendor's real documentation.
+4. **Never expose secrets** in client code, logs, commits, or error messages. Secrets are read only on the server, from environment variables.
+5. **Never use real buyer information** in development or tests.
+6. **Never imply Punya Homes is a brokerage.** The brokerage name and phone must render wherever the compliance config requires.
+7. **Never create fake testimonials, reviews, sales statistics, or awards.**
+8. **Never claim regulatory compliance.** Say "designed with X in mind" or "pending verification."
+9. **Never purchase or sign up for paid services** without explicit approval.
+10. **Never send SMS** or enroll anyone in marketing without recorded, explicit consent and an approved provider.
+11. **Never use listing photos or stock images** without a license. Dev uses generated placeholders.
+12. **Do not claim the IDX integration is complete** until it has been tested against the actual approved provider.
+
+## Architecture rules
+
+- UI components **never import listing data directly**. All listing access goes through `PropertyDataProvider` (see [IDX_INTEGRATION.md](IDX_INTEGRATION.md)), resolved by a server-side factory from config.
+- The UI must handle both provider kinds: `api` (native search UI) and `widget` (embedded vendor search).
+- Lead and CRM logic never depends on a specific listing provider. Store listing references as `{ providerKey, listingId }`.
+- All CRM access goes through `CrmProvider`. Leads are always saved locally first, then synced through an outbox.
+- Listing-specific display rules (attribution, disclaimers, refresh intervals, cache TTL, fields allowed) come from **configuration**, never hard-coded.
+- Mode is a runtime, server-side setting (`APP_MODE`). Never put mode or secrets in `NEXT_PUBLIC_*` variables.
+- Demo data must be visibly labeled "Demo listing — fictional" everywhere it renders.
+
+## Stack (see ARCHITECTURE.md)
+
+Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL + Prisma · Auth.js · Zod · Vitest + Testing Library + Playwright · Docker Compose for local Postgres and Mailpit.
+
+## Conventions
+
+- TypeScript `strict`. No `any` in domain or provider code.
+- Validate every external input (forms, query strings, provider responses) with Zod at the boundary.
+- Server-only modules import `server-only`.
+- Every new provider must pass the shared provider contract tests.
+- Keep changes small. Follow [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) phase by phase, and get approval before starting each phase.
+- Update docs when architecture or configuration changes.
+
+## Commands
+
+_To be filled in once the app is scaffolded (Phase 1)._
