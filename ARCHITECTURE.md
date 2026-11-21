@@ -1,5 +1,7 @@
 # Punya Homes — Architecture
 
+> **Superseded where it conflicts:** the approved design in [docs/superpowers/specs/2026-11-21-punya-homes-website-design.md](docs/superpowers/specs/2026-11-21-punya-homes-website-design.md) is authoritative (no buyer accounts, `PROPERTY_DATA_PROVIDER`, 120 demo listings, phases in its §5.14).
+
 > Status: **Proposed. Awaiting owner approval.** Nothing here is built yet.
 
 ## 1. Design goals
@@ -19,7 +21,7 @@
 | Database | **PostgreSQL** | Reliable, JSON support for search criteria, widely hosted | Recommended |
 | ORM | **Prisma** | Typed schema, migrations, seeding | Recommended |
 | Validation | **Zod** | One schema shared by forms, server, and provider responses | Recommended |
-| Auth | **Auth.js** (email magic link for buyers; admin accounts via the same flow with an `ADMIN` role) | No passwords to store for buyers; role-based access | Recommended; see decision D4 |
+| Auth | **Auth.js**, email-link sign-in for **admins only** (`ADMIN_EMAILS`). No buyer accounts. | No passwords stored; role-based access | Decided (design §4.2) |
 | Email | `EmailProvider` interface. Dev: **Mailpit** (local SMTP catcher). Prod: Postmark, Resend, or similar | No real emails in dev | Prod vendor undecided (D3) |
 | Maps | `MapProvider` interface. Rendering with **MapLibre GL JS**; tile source decided later | Open-source renderer; tiles need a licensed provider | Undecided (D2) |
 | Rate limiting | `RateLimiter` interface. Dev: in-memory. Prod: Postgres-backed or Redis | No extra infra until needed | Recommended |
@@ -72,8 +74,7 @@ src/
       provider.ts           # PropertyDataProvider interface + capabilities
       factory.ts            # picks provider from config
       mock/                 # MockPropertyProvider
-      idx-api/              # adapter skeleton (no fabricated endpoints)
-      idx-widget/           # widget embed config
+      idx/                  # authorized IDX adapter skeletons: api + widget (no fabricated endpoints)
       contract.test.ts      # tests every provider must pass
     leads/                  # lead service, validation, spam, rate limit
     crm/                    # CrmProvider, LocalCrmProvider, outbox worker
@@ -93,7 +94,9 @@ All configuration is **server-side and runtime-read**, validated by Zod when the
 | Variable | Values | Purpose |
 |---|---|---|
 | `APP_MODE` | `development` \| `production` | Master switch |
-| `PROPERTY_PROVIDER` | `mock` \| `idx-api` \| `idx-widget` | Which listing adapter to use |
+| `PROPERTY_DATA_PROVIDER` | `mock` \| `authorized_idx` | Which listing adapter to use |
+| `IDX_INTEGRATION_KIND` | `api` \| `widget` | Kind of authorized IDX integration |
+| `IDX_AUTHORIZATION_CONFIRMED` | `true` \| unset | Required before `authorized_idx` may start |
 | `PUBLIC_ACCESS` | `private` \| `public` | `private` = password gate + `noindex` |
 | `SITE_ACCESS_PASSWORD` | secret | Gate for private deployments |
 | `LAUNCH_APPROVED` | `true` \| unset | Must be explicitly set for public mode |
@@ -110,7 +113,7 @@ When the app starts:
 - `PUBLIC_ACCESS=public` requires **all** of the following, or the app refuses to start:
   - `APP_MODE=production`
   - `LAUNCH_APPROVED=true`
-  - `PROPERTY_PROVIDER` is not `mock`
+  - `PROPERTY_DATA_PROVIDER` is not `mock`
   - Brokerage name, brokerage phone, agent licensed name, and IDX disclaimer text are present
   - No demo listings are reachable through the active provider
 - Anything else is forced into private mode: HTTP basic auth (or a password page) on every route, `X-Robots-Tag: noindex, nofollow`, a `Disallow: /` robots.txt, and a visible "PRIVATE PREVIEW" banner.
@@ -133,7 +136,7 @@ interface Listing {
   address: { line1: string; city: string; state: 'TN'; postalCode: string; county?: string;
              displayAddress: boolean };          // seller may restrict address display
   geo?: { lat: number; lng: number; precision: 'exact' | 'approximate' };
-  propertyType: 'single_family' | 'condo' | 'townhouse' | 'multi_family' | 'land' | 'other';
+  propertyType: 'single_family' | 'townhome' | 'condo' | 'multi_family' | 'land';
   beds?: number; bathsFull?: number; bathsHalf?: number;
   sqft?: number; lotSizeAcres?: number; yearBuilt?: number;
   hoaFeeMonthly?: number; garageSpaces?: number;
@@ -156,13 +159,13 @@ Prisma schema to be written in Phase 1–2. The main tables:
 | Model | Purpose |
 |---|---|
 | `User`, `Account`, `Session`, `VerificationToken` | Auth.js tables |
-| `User.role` | `BUYER` \| `ADMIN` (role-based access) |
+| `User.role` | `ADMIN` only (buyers have no accounts) |
 | `Lead` | A person who contacted us: name, email, phone?, source, status (`new`→`contacted`→`qualified`→`active_client`→`closed`/`archived`), assigned agent |
 | `Inquiry` | One submission: type (`contact`, `property_info`, `question`, `showing_request`, `consultation`, `alert_request`), `ListingRef?`, criteria JSON, message |
 | `ShowingRequest` | Preferred dates and times, listing ref, status |
 | `Activity` | Communication history and notes per lead |
 | `FollowUpTask` | Due date, assignee, status |
-| `Favorite` | user + `ListingRef` only (no copied listing data) |
+| `AlertSubscriber` | email + hashed manage token + verified-at (no password) |
 | `SavedSearch` | user + `SearchCriteria` JSON + alert frequency + `alertsEnabled` |
 | `ConsentRecord` | What was consented to, consent text version, timestamp, IP hash, withdrawal time |
 | `DataDeletionRequest` | Privacy requests and their completion |
@@ -172,7 +175,7 @@ Prisma schema to be written in Phase 1–2. The main tables:
 | `SiteSetting` | Admin-editable compliance and business settings |
 | `AuditLog` | Admin actions, data exports and deletions |
 
-Favorites and saved searches store **references, not copies**, of listing data. That keeps MLS retention rules simple, and when a referenced listing disappears from the feed, the UI shows "no longer available".
+Favorites (browser storage) and saved searches store **references, not copies**, of listing data. That keeps MLS retention rules simple, and when a referenced listing disappears from the feed, the UI shows "no longer available".
 
 ## 7. Key flows
 

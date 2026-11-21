@@ -1,5 +1,7 @@
 # Punya Homes — Implementation Plan
 
+> **Superseded where it conflicts:** the approved design in [docs/superpowers/specs/2026-11-21-punya-homes-website-design.md](docs/superpowers/specs/2026-11-21-punya-homes-website-design.md) is authoritative (no buyer accounts, `PROPERTY_DATA_PROVIDER`, 120 demo listings, phases in its §5.14).
+
 > Status: **Proposed.** Each phase starts only after owner approval.
 
 ## 1. What can be built now vs. what needs authorization
@@ -12,7 +14,7 @@
 | Search, filters, detail pages, featured listings | Map tile provider and API key (D2) |
 | All lead forms, consent capture, spam protection | Production email provider (D3) |
 | Local CRM: leads, status, notes, tasks, showings | External CRM such as Follow Up Boss (account and API access) |
-| Buyer accounts, favorites, saved searches | Real alert emails (email provider + consent text approval) |
+| Saved homes (on device), saved searches with email manage links | Real alert emails (email provider + consent text approval) |
 | Simulated property alerts (to Mailpit) | Hosting and production database (D1; may cost money) |
 | Admin interface | Domain name purchase |
 | Compliance components with placeholder config | Brokerage phone, legal text, privacy policy (broker or attorney) |
@@ -34,7 +36,7 @@ Context, architecture, IDX plan, compliance checklist, CLAUDE.md.
 
 ### Phase 2: Property data layer
 - Domain types; `PropertyDataProvider` interface; factory.
-- `DemoListing` Prisma models; seed of about 50 fictional listings across target markets, with generated placeholder images.
+- `DemoListing` Prisma models; seed of 120 fictional listings across target markets, with generated placeholder images.
 - `MockPropertyProvider` with filtering, sort, pagination, simulated latency and errors, and a mock widget mode.
 - Provider contract test suite. `ApiIdxProvider` and `WidgetIdxProvider` skeletons that throw `NotConfigured`.
 - Listing service: field restrictions, attribution injection, cache hooks.
@@ -57,7 +59,7 @@ Context, architecture, IDX plan, compliance checklist, CLAUDE.md.
 - **Done when:** each form creates the correct records; spam and rate-limit tests pass; nothing is lost if sync fails.
 
 ### Phase 5: Buyer accounts
-- Auth.js magic-link sign-in (via Mailpit in dev); `BUYER` role.
+- No buyer accounts (design §4.2): saved searches confirmed by email, managed through secure links.
 - Favorites, saved searches, and alert preferences; an "unavailable listing" state.
 - Simulated alert job (manual trigger plus scheduled in dev) that sends to Mailpit only.
 - Account self-service: view and export my data, delete my account.

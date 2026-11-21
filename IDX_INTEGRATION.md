@@ -1,5 +1,7 @@
 # Punya Homes — IDX Integration
 
+> **Superseded where it conflicts:** the approved design in [docs/superpowers/specs/2026-11-21-punya-homes-website-design.md](docs/superpowers/specs/2026-11-21-punya-homes-website-design.md) is authoritative (no buyer accounts, `PROPERTY_DATA_PROVIDER`, 120 demo listings, phases in its §5.14).
+
 > **No IDX authorization exists yet.** This document describes the abstraction we are building now and lists exactly what must be supplied once a Realtracs-approved IDX provider has been selected and an agreement signed. Nothing here describes any real vendor's API.
 
 ## 1. Principles
@@ -40,7 +42,7 @@ interface PropertyDataProvider {
 }
 ```
 
-- A **factory** (`factory.ts`) reads `PROPERTY_PROVIDER` and returns the right implementation.
+- A **factory** (`factory.ts`) reads `PROPERTY_DATA_PROVIDER` (+ `IDX_INTEGRATION_KIND`) and returns the right implementation.
 - The **listing service** wraps the provider with caching (if allowed), opt-out filtering, field-restriction enforcement, and attribution injection, so these rules apply no matter which provider is active.
 - UI components receive only `domain` types and never import a provider.
 
@@ -48,13 +50,13 @@ interface PropertyDataProvider {
 
 ### 3.1 `MockPropertyProvider` (built now)
 
-- Reads `DemoListing` rows seeded from `prisma/seed/` (about 50 fictional listings spread across the target markets).
+- Reads `DemoListing` rows seeded from `prisma/seed/` (120 fictional listings spread across the target markets; in-memory in Phase 1).
 - Fictional street names, clearly marked; city-level real place names; coordinates are approximate, randomized within each city.
 - Images are locally generated placeholder graphics (no real or stock photos).
 - Every result has `isDemo: true`. Attribution reads "Demo data — fictional listing, not an MLS record."
 - It implements real filtering, sorting, and pagination, so the UI and contract tests are meaningful.
 - Optional simulated latency and errors (`MOCK_LATENCY_MS`, `MOCK_FAILURE_RATE`) to test loading and error states, simulating an IDX connection.
-- Can also simulate **widget mode** (`PROPERTY_PROVIDER=mock-widget`) with a local placeholder embed, so the widget layout path gets tested before a vendor exists.
+- Can also simulate **widget mode** (`MOCK_WIDGET_MODE=true`) with a local placeholder embed, so the widget layout path gets tested before a vendor exists.
 
 ### 3.2 `ApiIdxProvider` (skeleton only until authorization)
 
@@ -80,7 +82,7 @@ These are left **blank** in development. In production mode, the app refuses to 
 
 | Setting | Example name | Required | Source |
 |---|---|---|---|
-| Provider type | `PROPERTY_PROVIDER` | Yes | Our choice after vendor selection |
+| Provider type | `PROPERTY_DATA_PROVIDER=authorized_idx` + `IDX_INTEGRATION_KIND` + `IDX_AUTHORIZATION_CONFIRMED=true` | Yes | Our choice after vendor selection |
 | Vendor base URL / endpoint | `IDX_API_BASE_URL` | API kind | Vendor docs |
 | Credentials (key, client ID/secret, token) | `IDX_API_KEY` / `IDX_CLIENT_ID` / `IDX_CLIENT_SECRET` | API kind | Vendor account |
 | Auth method | (code, per vendor docs) | API kind | Vendor docs |

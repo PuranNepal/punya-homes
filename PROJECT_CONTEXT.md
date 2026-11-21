@@ -1,5 +1,7 @@
 # Punya Homes — Project Context
 
+> **Superseded where it conflicts:** the approved design in [docs/superpowers/specs/2026-11-21-punya-homes-website-design.md](docs/superpowers/specs/2026-11-21-punya-homes-website-design.md) is authoritative (no buyer accounts, `PROPERTY_DATA_PROVIDER`, 120 demo listings, phases in its §5.14).
+
 > Status: **Planning (Phase 0)**. No application code exists yet. Nothing is deployed.
 > Last updated: 2026-11-21
 
@@ -73,7 +75,8 @@ These are working assumptions. Each one must be confirmed or corrected.
 - Scraping any listing site (Realtracs, Zillow, Realtor.com, or others).
 - Automated SMS or phone outreach.
 - Testimonials, sales statistics, or "sold" claims. These are added only from real, verified, broker-approved content.
-- Seller tools, home valuations (AVM), mortgage calculators that imply lending advice, and transaction management.
+- Seller tools, home valuations (AVM), and transaction management. (A clearly labeled mortgage *estimate* calculator is in scope; see the design doc.)
+- Buyer accounts with passwords or phone sign-in (design §4.2).
 
 ## 8. Related documents
 

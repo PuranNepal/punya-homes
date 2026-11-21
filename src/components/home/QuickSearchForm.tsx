@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select, type SelectOption } from "@/components/ui/Select";
@@ -59,36 +59,47 @@ const BATHS: SelectOption[] = [
   ...[1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n}+` })),
 ];
 
+/**
+ * Uncontrolled on purpose: values are read from the form when it is submitted, so text typed
+ * before the page finishes loading is never lost. Without JavaScript it still submits a GET to /search.
+ */
 export function QuickSearchForm() {
   const router = useRouter();
-  const [values, setValues] = useState<QuickSearchValues>({});
-  const set = (key: keyof QuickSearchValues) => (value: string) =>
-    setValues((v) => ({ ...v, [key]: value }));
 
-  function onSubmit(e: FormEvent) {
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    router.push(buildSearchHref(values));
+    const data = new FormData(e.currentTarget);
+    const get = (name: string) => {
+      const v = data.get(name);
+      return typeof v === "string" ? v : undefined;
+    };
+    router.push(
+      buildSearchHref({
+        location: get("q"),
+        minPrice: get("minPrice"),
+        maxPrice: get("maxPrice"),
+        beds: get("beds"),
+        baths: get("baths"),
+      }),
+    );
   }
 
   return (
     <form
       role="search"
       aria-label="Find homes"
+      action="/search"
+      method="get"
       onSubmit={onSubmit}
       className="grid grid-cols-2 gap-3 rounded-2xl bg-white p-4 shadow-[var(--shadow-card)] lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] lg:items-end"
     >
       <div className="col-span-2 lg:col-span-1">
-        <Input
-          label="Location"
-          placeholder="City, ZIP, address, or neighborhood"
-          value={values.location ?? ""}
-          onChange={(e) => set("location")(e.target.value)}
-        />
+        <Input name="q" label="Location" placeholder="City, ZIP, address, or neighborhood" />
       </div>
-      <Select label="Min price" options={MIN_PRICE} value={values.minPrice ?? ""} onChange={(e) => set("minPrice")(e.target.value)} />
-      <Select label="Max price" options={MAX_PRICE} value={values.maxPrice ?? ""} onChange={(e) => set("maxPrice")(e.target.value)} />
-      <Select label="Bedrooms" options={BEDS} value={values.beds ?? ""} onChange={(e) => set("beds")(e.target.value)} />
-      <Select label="Bathrooms" options={BATHS} value={values.baths ?? ""} onChange={(e) => set("baths")(e.target.value)} />
+      <Select name="minPrice" label="Min price" options={MIN_PRICE} defaultValue="" />
+      <Select name="maxPrice" label="Max price" options={MAX_PRICE} defaultValue="" />
+      <Select name="beds" label="Bedrooms" options={BEDS} defaultValue="" />
+      <Select name="baths" label="Bathrooms" options={BATHS} defaultValue="" />
       <Button type="submit" size="lg" className="col-span-2 lg:col-span-1">
         Search
       </Button>

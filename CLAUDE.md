@@ -33,7 +33,7 @@ A buyer lead-generation real estate website for Punya Nepal, REALTOR®, operatin
 
 ## Stack (see ARCHITECTURE.md)
 
-Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL + Prisma · Auth.js · Zod · Vitest + Testing Library + Playwright · Docker Compose for local Postgres and Mailpit.
+Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL + Prisma · Auth.js (admin sign-in only) · Zod · Vitest + Testing Library + Playwright · Docker Compose for local Postgres and Mailpit.
 
 ## Conventions
 
@@ -46,4 +46,13 @@ Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL 
 
 ## Commands
 
-_To be filled in once the app is scaffolded (Phase 1)._
+```bash
+pnpm dev          # local site at http://localhost:3000 (private, demo data)
+pnpm test         # Vitest unit/component tests
+pnpm test:e2e     # Playwright e2e (desktop, phone, tablet)
+pnpm lint
+pnpm typecheck    # next typegen && tsc --noEmit
+pnpm build
+```
+
+Next.js 16 notes: the request gate is `src/proxy.ts` (`middleware` is deprecated). Read `node_modules/next/dist/docs/` before using unfamiliar Next APIs. Base CSS goes in `@layer base` so Tailwind utilities can override it. Setup details: [docs/SETUP.md](docs/SETUP.md).
