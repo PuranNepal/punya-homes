@@ -15,3 +15,117 @@ model DemoListing {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  SHOWING_REQUESTED
+  ACTIVELY_SEARCHING
+  UNDER_CONTRACT
+  CLOSED
+  INACTIVE
+}
+
+enum InquiryType {
+  CONTACT
+  PROPERTY_INFO
+  QUESTION
+  SHOWING_REQUEST
+  CONSULTATION
+}
+
+enum ShowingStatus {
+  REQUESTED
+  CONTACTED
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  DECLINED
+}
+
+enum OutboxStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+model Lead {
+  id              String          @id @default(cuid())
+  name            String
+  email           String?
+  emailNormalized String?         @unique
+  phone           String?
+  phoneNormalized String?
+  status          LeadStatus      @default(NEW)
+  source          String /// "website"
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  inquiries       Inquiry[]
+  activities      Activity[]
+  consents        ConsentRecord[]
+
+  @@index([phoneNormalized])
+}
+
+model Inquiry {
+  id                 String          @id @default(cuid())
+  leadId             String
+  lead               Lead            @relation(fields: [leadId], references: [id])
+  type               InquiryType
+  message            String?
+  listingProviderKey String?
+  listingId          String?
+  listingFound       Boolean?
+  listingSnapshot    Json? /// server-looked-up { mlsId, line1, city, postalCode, price }; never client-supplied
+  preferences        Json? /// consultation: { location, minPrice, maxPrice, beds, baths }
+  submissionToken    String          @unique /// idempotency
+  createdAt          DateTime        @default(now())
+  showing            ShowingRequest?
+}
+
+model ShowingRequest {
+  id            String        @id @default(cuid())
+  inquiryId     String        @unique
+  inquiry       Inquiry       @relation(fields: [inquiryId], references: [id])
+  preferredDate String /// YYYY-MM-DD (America/Chicago)
+  preferredTime String /// "morning" | "afternoon" | "evening" | "HH:MM"
+  status        ShowingStatus @default(REQUESTED)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id])
+  kind      String
+  summary   String
+  createdAt DateTime @default(now())
+}
+
+model ConsentRecord {
+  id          String    @id @default(cuid())
+  leadId      String
+  lead        Lead      @relation(fields: [leadId], references: [id])
+  kind        String
+  granted     Boolean
+  textVersion String
+  ipHash      String?
+  createdAt   DateTime  @default(now())
+  withdrawnAt DateTime?
+}
+
+model OutboxEvent {
+  id            String       @id @default(cuid())
+  type          String /// "email.agent_notification" | "email.visitor_confirmation" | "crm.sync_inquiry"
+  payload       Json /// { inquiryId } only; no personal data
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  lastError     String?
+  nextAttemptAt DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+  processedAt   DateTime?
+
+  @@index([status, nextAttemptAt])
+}

@@ -1,0 +1,152 @@
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import {
+  CONTACT_NOTICE_VERSION,
+  MARKETING_CONSENT_VERSION,
+  type InquiryKind,
+  type ValidatedInquiry,
+} from "@/domain/inquiry";
+
+export type ListingSnapshot = {
+  mlsId: string | null;
+  line1: string | null;
+  city: string;
+  postalCode: string;
+  price: number | null;
+};
+
+export type InquiryRecordInput = ValidatedInquiry & {
+  submissionToken: string;
+  ipHash: string | null;
+  listing: { providerKey: string; listingId: string; found: boolean; snapshot: ListingSnapshot | null } | null;
+};
+
+export type InquiryRecordResult = { inquiryId: string; leadId: string; duplicate: boolean };
+
+const TYPE_BY_KIND = {
+  contact: "CONTACT",
+  property_info: "PROPERTY_INFO",
+  question: "QUESTION",
+  showing: "SHOWING_REQUEST",
+  consultation: "CONSULTATION",
+} as const satisfies Record<InquiryKind, string>;
+
+function activitySummary(input: InquiryRecordInput): { kind: string; summary: string } {
+  const ref = input.listing?.snapshot?.mlsId ?? input.listing?.listingId ?? input.listingId;
+  switch (input.kind) {
+    case "showing":
+      return {
+        kind: "showing_request",
+        summary: `Showing request: ${ref} on ${input.showing?.preferredDate} (${input.showing?.preferredTime})`,
+      };
+    case "question":
+      return { kind: "question", summary: ref ? `Question about ${ref}` : "Question received" };
+    case "property_info":
+      return { kind: "property_info", summary: `Property info request: ${ref}` };
+    case "consultation":
+      return { kind: "consultation", summary: "Consultation request" };
+    default:
+      return { kind: "message", summary: "Message received" };
+  }
+}
+
+async function attempt(db: PrismaClient, input: InquiryRecordInput): Promise<InquiryRecordResult> {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.inquiry.findUnique({ where: { submissionToken: input.submissionToken } });
+    if (existing) return { inquiryId: existing.id, leadId: existing.leadId, duplicate: true };
+
+    let lead = input.emailNormalized
+      ? await tx.lead.findUnique({ where: { emailNormalized: input.emailNormalized } })
+      : input.phoneNormalized
+        ? await tx.lead.findFirst({ where: { phoneNormalized: input.phoneNormalized }, orderBy: { createdAt: "asc" } })
+        : null;
+
+    if (!lead) {
+      lead = await tx.lead.create({
+        data: {
+          name: input.name,
+          email: input.email,
+          emailNormalized: input.emailNormalized,
+          phone: input.phone,
+          phoneNormalized: input.phoneNormalized,
+          source: "website",
+        },
+      });
+    } else {
+      // Fill gaps only; never overwrite what we already know.
+      const fill: Prisma.LeadUpdateInput = {};
+      if (!lead.name) fill.name = input.name;
+      if (!lead.phoneNormalized && input.phoneNormalized) {
+        fill.phone = input.phone;
+        fill.phoneNormalized = input.phoneNormalized;
+      }
+      if (!lead.emailNormalized && input.emailNormalized) {
+        fill.email = input.email;
+        fill.emailNormalized = input.emailNormalized;
+      }
+      if (Object.keys(fill).length > 0) lead = await tx.lead.update({ where: { id: lead.id }, data: fill });
+    }
+
+    const type = TYPE_BY_KIND[input.kind];
+    const inquiry = await tx.inquiry.create({
+      data: {
+        leadId: lead.id,
+        type,
+        message: input.message,
+        listingProviderKey: input.listing?.providerKey ?? null,
+        listingId: input.listing?.listingId ?? input.listingId,
+        listingFound: input.listing?.found ?? null,
+        listingSnapshot: input.listing?.snapshot ?? Prisma.JsonNull,
+        preferences: input.preferences ?? Prisma.JsonNull,
+        submissionToken: input.submissionToken,
+        ...(type === "SHOWING_REQUEST" && input.showing
+          ? { showing: { create: { preferredDate: input.showing.preferredDate, preferredTime: input.showing.preferredTime } } }
+          : {}),
+      },
+    });
+
+    if (lead.status === "NEW" && type === "SHOWING_REQUEST") {
+      await tx.lead.update({ where: { id: lead.id }, data: { status: "SHOWING_REQUESTED" } });
+    }
+
+    await tx.activity.create({ data: { leadId: lead.id, ...activitySummary(input) } });
+
+    await tx.consentRecord.createMany({
+      data: [
+        { leadId: lead.id, kind: "contact_request", granted: true, textVersion: CONTACT_NOTICE_VERSION, ipHash: input.ipHash },
+        {
+          leadId: lead.id,
+          kind: "marketing_email",
+          granted: input.marketingConsent,
+          textVersion: MARKETING_CONSENT_VERSION,
+          ipHash: input.ipHash,
+        },
+      ],
+    });
+
+    const payload = { inquiryId: inquiry.id };
+    const types = ["crm.sync_inquiry", "email.agent_notification"];
+    if (input.email) types.push("email.visitor_confirmation");
+    await tx.outboxEvent.createMany({ data: types.map((t) => ({ type: t, payload })) });
+
+    return { inquiryId: inquiry.id, leadId: lead.id, duplicate: false };
+  });
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+/**
+ * Records an inquiry, its lead, consents and outbox events in one transaction.
+ * A unique-constraint race (same submission token, or the same new email arriving
+ * twice at once) aborts that transaction, so it is retried once: the retry then
+ * sees the winner's rows and reports a duplicate or reuses the lead.
+ */
+export async function recordInquiry(db: PrismaClient, input: InquiryRecordInput): Promise<InquiryRecordResult> {
+  try {
+    return await attempt(db, input);
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    return attempt(db, input);
+  }
+}
