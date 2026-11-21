@@ -86,7 +86,8 @@ export function parseSearchParams(raw: RawParams, markets: Market[]): ParsedSear
   return { criteria, view: get("view") === "map" ? "map" : "list" };
 }
 
-function encode(value: string): string {
+/** Query-string encoding used for canonical URLs: spaces as +, commas literal. */
+export function encodeParam(value: string): string {
   return encodeURIComponent(value).replace(/%20/g, "+").replace(/%2C/g, ",");
 }
 
@@ -117,7 +118,7 @@ export function toQueryString(parsed: ParsedSearch): string {
   ];
   return pairs
     .filter((p): p is [string, string | number] => p[1] !== undefined && p[1] !== "")
-    .map(([k, v]) => `${k}=${encode(String(v))}`)
+    .map(([k, v]) => `${k}=${encodeParam(String(v))}`)
     .join("&");
 }
 
