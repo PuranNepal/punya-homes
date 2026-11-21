@@ -26,6 +26,7 @@ describe("parseEnv", () => {
       MOCK_FAILURE_RATE: 0,
       MAP_TILE_URL: undefined,
       MAP_TILE_ATTRIBUTION: undefined,
+      TOKEN_SIGNING_SECRET: undefined,
     });
   });
 
@@ -62,6 +63,14 @@ describe("parseEnv", () => {
 
   test("empty site password means unset", () => {
     expect(parseEnv({ SITE_ACCESS_PASSWORD: "" }).SITE_ACCESS_PASSWORD).toBeUndefined();
+  });
+
+  test("short TOKEN_SIGNING_SECRET is rejected", () => {
+    expect(issuesOf({ TOKEN_SIGNING_SECRET: "short" }).join(" ")).toContain("TOKEN_SIGNING_SECRET");
+  });
+
+  test("TOKEN_SIGNING_SECRET of 32+ chars is accepted", () => {
+    expect(parseEnv({ TOKEN_SIGNING_SECRET: "x".repeat(32) }).TOKEN_SIGNING_SECRET).toBe("x".repeat(32));
   });
 
   test("every bad key is reported", () => {

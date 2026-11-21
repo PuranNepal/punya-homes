@@ -17,6 +17,7 @@ const publicEnv: AppEnv = {
   IDX_AUTHORIZATION_CONFIRMED: true,
   PUBLIC_ACCESS: "public",
   LAUNCH_APPROVED: true,
+  TOKEN_SIGNING_SECRET: "s".repeat(32),
 };
 const basic = (password: string) => {
   const bytes = new TextEncoder().encode(`anyone:${password}`);
@@ -55,6 +56,12 @@ describe("assertStartupConfig", () => {
     expect(() =>
       assertStartupConfig({ ...publicEnv, IDX_AUTHORIZATION_CONFIRMED: false }),
     ).toThrow(/IDX_AUTHORIZATION_CONFIRMED/);
+  });
+
+  test("production without TOKEN_SIGNING_SECRET is refused", () => {
+    expect(() =>
+      assertStartupConfig({ ...defaults, APP_MODE: "production", TOKEN_SIGNING_SECRET: undefined }),
+    ).toThrow(/TOKEN_SIGNING_SECRET/);
   });
 
   test("mock provider starts", () => {

@@ -33,6 +33,11 @@ export function resolveAccess(env: AppEnv, settings: SiteSettings): AccessResolu
 
 /** Refuses to start with a configuration that must never run. */
 export function assertStartupConfig(env: AppEnv): void {
+  if (env.APP_MODE === "production" && !env.TOKEN_SIGNING_SECRET) {
+    throw new StartupConfigError(
+      "APP_MODE=production requires TOKEN_SIGNING_SECRET (at least 32 characters).",
+    );
+  }
   if (env.PROPERTY_DATA_PROVIDER !== "authorized_idx") return;
   if (!env.IDX_AUTHORIZATION_CONFIRMED) {
     throw new StartupConfigError(

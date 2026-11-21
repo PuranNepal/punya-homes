@@ -35,6 +35,10 @@ const schema = z.object({
   MOCK_FAILURE_RATE: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1).default(0)),
   MAP_TILE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
   MAP_TILE_ATTRIBUTION: z.preprocess(emptyToUndefined, z.string().optional()),
+  TOKEN_SIGNING_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().min(32, { message: "must be at least 32 characters" }).optional(),
+  ),
 });
 
 export type AppEnv = {
@@ -53,6 +57,8 @@ export type AppEnv = {
   /** Raster tile URL template ({z}/{x}/{y}). Required for the map in production (decision D2). */
   MAP_TILE_URL: string | undefined;
   MAP_TILE_ATTRIBUTION: string | undefined;
+  /** Signs form tokens and keys IP hashes. Required in production (>= 32 chars). */
+  TOKEN_SIGNING_SECRET: string | undefined;
 };
 
 export class EnvError extends Error {
@@ -85,6 +91,7 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     MOCK_FAILURE_RATE: d.MOCK_FAILURE_RATE,
     MAP_TILE_URL: d.MAP_TILE_URL,
     MAP_TILE_ATTRIBUTION: d.MAP_TILE_ATTRIBUTION,
+    TOKEN_SIGNING_SECRET: d.TOKEN_SIGNING_SECRET,
   };
 }
 
