@@ -4,12 +4,16 @@ import { EmptyResults } from "@/components/search/EmptyResults";
 import { FilterSheet } from "@/components/search/FilterSheet";
 import { Pagination } from "@/components/search/Pagination";
 import { ResultsHeader } from "@/components/search/ResultsHeader";
+import { resolveTileConfig, toMapPins } from "@/components/search/map-pins";
 import { SearchFilters } from "@/components/search/SearchFilters";
+import { SearchMapLoader } from "@/components/search/SearchMapLoader";
 import { SearchResults } from "@/components/search/SearchResults";
 import { SortSelect } from "@/components/search/SortSelect";
+import { ViewToggle } from "@/components/search/ViewToggle";
 import { Container } from "@/components/ui/Container";
 import { MARKETS } from "@/config/markets";
 import { hasActiveFilters, PAGE_SIZE, parseSearchParams, toQueryString, type ParsedSearch } from "@/domain/search-params";
+import { getEnv } from "@/server/config/env";
 import { getListingService } from "@/server/listings/listing-service";
 import { resolveSearchRedirect } from "./canonical";
 
@@ -24,7 +28,10 @@ export async function generateMetadata({ searchParams }: PageProps<"/search">): 
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const raw = await searchParams;
-  const parsed = parseSearchParams(raw, MARKETS);
+  const tile = resolveTileConfig(getEnv());
+  const requested = parseSearchParams(raw, MARKETS);
+  // Without an approved tile provider the map view is unavailable, so "view=map" falls back to the list.
+  const parsed: ParsedSearch = tile ? requested : { ...requested, view: "list" };
   const service = getListingService();
   const [result, options] = await Promise.all([
     service.search({ ...parsed.criteria, pageSize: PAGE_SIZE }),
@@ -68,13 +75,23 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           />
           <ResultsHeader total={result.total} page={result.page} totalPages={totalPages} />
         </div>
-        <SortSelect parsed={parsed} />
+        <div className="flex flex-wrap items-center gap-3">
+          {tile && <ViewToggle parsed={parsed} />}
+          <SortSelect parsed={parsed} />
+        </div>
       </div>
       <div className="mt-6">
         {result.listings.length === 0 ? (
           <EmptyResults hasFilters={hasActiveFilters(parsed.criteria)} />
         ) : (
-          <SearchResults listings={result.listings} />
+          <>
+            {parsed.view === "map" && tile && (
+              <div className="mb-8">
+                <SearchMapLoader pins={toMapPins(result.listings)} tile={tile} />
+              </div>
+            )}
+            <SearchResults listings={result.listings} />
+          </>
         )}
       </div>
       <Pagination page={result.page} totalPages={totalPages} hrefForPage={hrefForPage} />

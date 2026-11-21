@@ -33,6 +33,8 @@ const schema = z.object({
   LAUNCH_APPROVED: strictBoolean,
   MOCK_LATENCY_MS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(10_000).default(0)),
   MOCK_FAILURE_RATE: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1).default(0)),
+  MAP_TILE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  MAP_TILE_ATTRIBUTION: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 
 export type AppEnv = {
@@ -48,6 +50,9 @@ export type AppEnv = {
   MOCK_LATENCY_MS: number;
   /** Development only: probability (0–1) that a provider call fails. */
   MOCK_FAILURE_RATE: number;
+  /** Raster tile URL template ({z}/{x}/{y}). Required for the map in production (decision D2). */
+  MAP_TILE_URL: string | undefined;
+  MAP_TILE_ATTRIBUTION: string | undefined;
 };
 
 export class EnvError extends Error {
@@ -78,6 +83,8 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     LAUNCH_APPROVED: d.LAUNCH_APPROVED,
     MOCK_LATENCY_MS: d.MOCK_LATENCY_MS,
     MOCK_FAILURE_RATE: d.MOCK_FAILURE_RATE,
+    MAP_TILE_URL: d.MAP_TILE_URL,
+    MAP_TILE_ATTRIBUTION: d.MAP_TILE_ATTRIBUTION,
   };
 }
 

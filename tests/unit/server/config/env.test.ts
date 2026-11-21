@@ -24,6 +24,8 @@ describe("parseEnv", () => {
       LAUNCH_APPROVED: false,
       MOCK_LATENCY_MS: 0,
       MOCK_FAILURE_RATE: 0,
+      MAP_TILE_URL: undefined,
+      MAP_TILE_ATTRIBUTION: undefined,
     });
   });
 
