@@ -1,5 +1,12 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
+import { DemoDataBanner } from "@/components/compliance/DemoDataBanner";
+import { PrivatePreviewBanner } from "@/components/compliance/PrivatePreviewBanner";
+import { Footer } from "@/components/layout/Footer";
+import { Header } from "@/components/layout/Header";
+import { resolveAccess } from "@/server/config/access";
+import { getEnv } from "@/server/config/env";
+import { getSiteSettings } from "@/server/settings/site-settings";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -14,7 +21,13 @@ export const metadata: Metadata = {
     "Search homes for sale throughout Middle Tennessee with personalized assistance from Punya Nepal, REALTOR®, Realty ONE Group Music City.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const env = getEnv();
+  const settings = await getSiteSettings();
+  const access = resolveAccess(env, settings);
+  const showPlaceholders = env.APP_MODE === "development";
+  const usingMockData = env.PROPERTY_DATA_PROVIDER === "mock";
+
   return (
     <html lang="en" className={`${inter.variable} ${playfair.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
@@ -24,9 +37,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to main content
         </a>
+        {!access.isPublic && <PrivatePreviewBanner />}
+        {usingMockData && <DemoDataBanner />}
+        <Header settings={settings} showPlaceholders={showPlaceholders} />
         <main id="main" className="flex-1">
           {children}
         </main>
+        {/* Listing pages show the IDX disclaimer once real IDX data is connected (Phase 7+). */}
+        <Footer settings={settings} showPlaceholders={showPlaceholders} showIdxDisclaimer={!usingMockData} />
       </body>
     </html>
   );
