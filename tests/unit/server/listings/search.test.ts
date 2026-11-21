@@ -148,3 +148,20 @@ describe("buildFilterOptions neighborhoods", () => {
     expect(n).toEqual([...new Set(n)].sort());
   });
 });
+
+describe("review fixes: location text", () => {
+  test.each(["Franklin, TN", "franklin tn", "Franklin, Tennessee"])("%s matches Franklin listings", (q) => {
+    const results = run({ q });
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((l) => l.address.city === "Franklin")).toBe(true);
+  });
+});
+
+describe("review fixes: location text keeps every letter", () => {
+  test.each(["Murfreesboro", "Spring Hill", "Hendersonville, TN", "murfreesboro tennessee"])("%s finds its city", (q) => {
+    const city = q.replace(/,?\s*(tn|tennessee)$/i, "").toLowerCase();
+    const results = run({ q, ...anyStatus });
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((l) => l.address.city.toLowerCase() === city)).toBe(true);
+  });
+});

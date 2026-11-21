@@ -107,3 +107,16 @@ describe("hasActiveFilters", () => {
     expect(hasActiveFilters(parseSearchParams({ beds: "2" }, MARKETS).criteria)).toBe(true);
   });
 });
+
+describe("review fixes: q handling", () => {
+  test("cutting q never splits an emoji (no URIError)", () => {
+    const raw = { q: `${"a".repeat(99)}😀😀` };
+    expect(() => toQueryString(parseSearchParams(raw, MARKETS))).not.toThrow();
+    expect(parseSearchParams(raw, MARKETS).criteria.q).toBe(`${"a".repeat(99)}😀`);
+  });
+
+  test("q is trimmed again after cutting", () => {
+    const raw = { q: `${"a".repeat(99)} b` };
+    expect(parseSearchParams(raw, MARKETS).criteria.q).toBe("a".repeat(99));
+  });
+});

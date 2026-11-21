@@ -17,8 +17,19 @@ const atLeast = (value: number | undefined, min: number | undefined) =>
 const atMost = (value: number | undefined, max: number | undefined) =>
   max === undefined || (value !== undefined && value <= max);
 
+/** "Franklin, TN" / "franklin tennessee" → "franklin": people often type the state. */
+function normalizeLocation(q: string): string {
+  return q
+    .toLowerCase()
+    .replace(/,?\s*\b(tn|tennessee)\.?$/, "")
+    .replace(/,/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function matchesLocation(l: Listing, q: string): boolean {
-  const needle = q.toLowerCase();
+  const needle = normalizeLocation(q);
+  if (!needle) return true;
   const haystack = [
     l.address.city,
     l.address.postalCode,

@@ -25,10 +25,21 @@ function compactPrice(price: number | null): string {
   return `$${Math.round(price / 1000)}K`;
 }
 
-/** One pin per listing that has coordinates. Listings without geo stay in the list only. */
+/** Real-looking coordinates only: finite, in range, and not the 0,0 placeholder some feeds send. */
+function plausible(geo: Listing["geo"]): geo is NonNullable<Listing["geo"]> {
+  if (!geo) return false;
+  const { lat, lng } = geo;
+  return (
+    Number.isFinite(lat) && Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 && Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+}
+
+/** One pin per listing with plausible coordinates. Others stay in the list only. */
 export function toMapPins(listings: Listing[]): MapPin[] {
   return listings.flatMap((l) =>
-    l.geo
+    plausible(l.geo)
       ? [
           {
             id: l.ref.listingId,

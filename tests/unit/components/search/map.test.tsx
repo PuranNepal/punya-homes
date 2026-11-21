@@ -74,3 +74,14 @@ describe("ViewToggle", () => {
     expect(push).toHaveBeenLastCalledWith("/search?city=franklin&view=map", { scroll: false });
   });
 });
+
+describe("review fixes: coordinate sanity", () => {
+  test.each([
+    ["0,0", { lat: 0, lng: 0 }],
+    ["NaN", { lat: Number.NaN, lng: -86.7 }],
+    ["out of range", { lat: 120, lng: -86.7 }],
+  ])("%s coordinates get no pin", (_name, geo) => {
+    const bad: Listing = { ...a!, geo: { ...geo, precision: "exact" } };
+    expect(toMapPins([bad])).toEqual([]);
+  });
+});

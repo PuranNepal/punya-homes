@@ -43,7 +43,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   if (target) redirect(target);
 
   const city = cityName(parsed.criteria.city);
-  const filterKey = toQueryString(parsed); // remount filters when the URL changes (e.g. Back button)
+  const filterKey = toQueryString(parsed); // remount the (closed) mobile sheet when the URL changes
   const locationSuggestions = [
     ...new Set([
       ...MARKETS.map((m) => m.name),
@@ -62,7 +62,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         {city ? `Homes for Sale in ${city}, TN` : "Search Homes in Middle Tennessee"}
       </h1>
       <div className="mt-6 hidden lg:block">
-        <SearchFilters key={filterKey} parsed={parsed} options={options} locationSuggestions={locationSuggestions} />
+        <SearchFilters parsed={parsed} options={options} locationSuggestions={locationSuggestions} />
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-4">

@@ -47,7 +47,9 @@ export function parseSearchParams(raw: RawParams, markets: Market[]): ParsedSear
   const criteria: SearchCriteria = {};
 
   const q = get("q");
-  if (q) criteria.q = q.slice(0, MAX_Q);
+  // Cut by characters (not UTF-16 units) so an emoji is never split, then trim again.
+  if (q) criteria.q = Array.from(q).slice(0, MAX_Q).join("").trim() || undefined;
+  if (!criteria.q) delete criteria.q;
 
   const city = get("city");
   if (city && markets.some((m) => m.slug === city)) criteria.city = city;

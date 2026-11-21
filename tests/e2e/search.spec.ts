@@ -83,6 +83,26 @@ test.describe("search filters (desktop)", () => {
     for (const card of await cards.all()) await expect(card).toContainText("Murfreesboro");
   });
 
+  test("typing after a pause keeps going in the same box (no remount)", async ({ page }) => {
+    await page.goto("/search");
+    const box = page.getByRole("combobox", { name: "Location" });
+    await box.pressSequentially("Mur");
+    await expect(page).toHaveURL(/q=Mur$/);
+    await box.pressSequentially("freesboro");
+    await expect(page).toHaveURL(/q=Murfreesboro$/);
+    await expect(box).toHaveValue("Murfreesboro");
+    await expect(box).toBeFocused();
+  });
+
+  test("More filters stays open while changing filters", async ({ page }) => {
+    await page.goto("/search");
+    await page.getByText("More filters").click();
+    await page.getByLabel("Garage").selectOption("2");
+    await expect(page).toHaveURL(/garage=2/);
+    await page.getByLabel("HOA fee (max / month)").selectOption("300");
+    await expect(page).toHaveURL(/garage=2&maxHoa=300/);
+  });
+
   test("back button restores results and filter controls", async ({ page }) => {
     await page.goto("/search");
     await page.getByLabel("Bedrooms").selectOption("4");
@@ -117,5 +137,15 @@ test.describe("search filters (phone)", () => {
     await show.click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/\/search\?beds=3$/);
+  });
+
+  test("a number typed right before Show is applied", async ({ page }) => {
+    await page.goto("/search");
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Filters" });
+    await dialog.getByText("More filters").click();
+    await dialog.getByLabel("Minimum square footage").fill("2000");
+    await dialog.getByRole("button", { name: /^Show/ }).click();
+    await expect(page).toHaveURL(/minSqft=2000/);
   });
 });

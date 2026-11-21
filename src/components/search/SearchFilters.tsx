@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { FilterOptions, SearchCriteria } from "@/domain/search";
-import type { ParsedSearch } from "@/domain/search-params";
+import { toQueryString, type ParsedSearch } from "@/domain/search-params";
 import { FilterControls } from "./FilterControls";
 import { activeFilterCount, applyPatch, searchHref } from "./filter-model";
 
@@ -11,35 +11,51 @@ type Props = { parsed: ParsedSearch; options: FilterOptions; locationSuggestions
 
 /**
  * Desktop filters: every change is applied to the URL immediately (text inputs after a short pause).
- * The parent keys this component by the canonical query so it re-syncs when the URL changes (Back button).
+ * The panel stays mounted across its own navigations (so focus, typing, and "More filters" survive)
+ * and re-syncs only when the URL changes from outside, e.g. the Back button or a city link.
  */
 export function SearchFilters({ parsed, options, locationSuggestions }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  // Latest criteria (state for the controls, ref so quick successive changes build on each other
-  // before the URL catches up).
-  const [criteria, setCriteria] = useState<SearchCriteria>(parsed.criteria);
-  const latest = useRef<SearchCriteria>(parsed.criteria);
+  const incoming = toQueryString(parsed);
 
-  function onChange(patch: Partial<SearchCriteria>) {
-    latest.current = applyPatch(latest.current, patch);
-    setCriteria(latest.current);
-    const href = searchHref({ ...parsed, criteria: latest.current });
-    startTransition(() => router.push(href, { scroll: false }));
+  const [criteria, setCriteria] = useState<SearchCriteria>(parsed.criteria);
+  const [seenQuery, setSeenQuery] = useState(incoming);
+  const [ownQuery, setOwnQuery] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+
+  // URL changed: if it was not our own push, adopt it and reset the controls.
+  if (incoming !== seenQuery) {
+    setSeenQuery(incoming);
+    if (incoming !== ownQuery) {
+      setCriteria(parsed.criteria);
+      setResetKey((k) => k + 1);
+    }
   }
 
-  function clearAll() {
-    latest.current = {};
-    setCriteria({});
-    startTransition(() => router.push("/search", { scroll: false }));
+  function navigate(next: SearchCriteria) {
+    setCriteria(next);
+    const target: ParsedSearch = { ...parsed, criteria: next };
+    setOwnQuery(toQueryString(target));
+    startTransition(() => router.push(searchHref(target), { scroll: false }));
   }
 
   return (
     <section aria-label="Search filters" aria-busy={pending} className="rounded-[var(--radius-card)] bg-surface-muted p-5">
-      <FilterControls value={criteria} onChange={onChange} options={options} locationSuggestions={locationSuggestions} />
-      {activeFilterCount(parsed.criteria) > 0 && (
+      <FilterControls
+        key={resetKey}
+        value={criteria}
+        onChange={(patch) => navigate(applyPatch(criteria, patch))}
+        options={options}
+        locationSuggestions={locationSuggestions}
+      />
+      {activeFilterCount(criteria) > 0 && (
         <div className="mt-4">
-          <button type="button" onClick={clearAll} className="min-h-11 text-sm font-semibold text-navy-900 underline underline-offset-4">
+          <button
+            type="button"
+            onClick={() => navigate({})}
+            className="min-h-11 text-sm font-semibold text-navy-900 underline underline-offset-4"
+          >
             Clear all
           </button>
         </div>

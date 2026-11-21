@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { countSearchResults } from "@/app/search/actions";
 import type { FilterOptions, SearchCriteria } from "@/domain/search";
 import { toQueryString, type ParsedSearch } from "@/domain/search-params";
-import { FilterControls } from "./FilterControls";
+import { DEBOUNCE_MS, FilterControls } from "./FilterControls";
 import { activeFilterCount, applyPatch, searchHref } from "./filter-model";
 
 type Props = { parsed: ParsedSearch; options: FilterOptions; locationSuggestions: string[]; total: number };
@@ -20,6 +20,7 @@ export function FilterSheet({ parsed, options, locationSuggestions, total }: Pro
   const [draft, setDraft] = useState<SearchCriteria>(parsed.criteria);
   const [matches, setMatches] = useState<number | null>(total);
   const request = useRef(0);
+  const countTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const active = activeFilterCount(parsed.criteria);
@@ -35,15 +36,25 @@ export function FilterSheet({ parsed, options, locationSuggestions, total }: Pro
     setOpen(true);
   }
 
-  async function update(next: SearchCriteria) {
+  // Staging is immediate (so "Show" always applies what is on screen); only the count is debounced.
+  function update(next: SearchCriteria) {
     setDraft(next);
     setMatches(null);
+    clearTimeout(countTimer.current);
     const id = ++request.current; // only the newest count is shown
-    const n = await countSearchResults(toQueryString({ ...parsed, criteria: next }));
-    if (id === request.current) setMatches(n);
+    countTimer.current = setTimeout(() => {
+      countSearchResults(toQueryString({ ...parsed, criteria: next }))
+        .then((n) => {
+          if (id === request.current) setMatches(n);
+        })
+        .catch(() => {
+          // Count unavailable: keep the generic "Show homes" label.
+        });
+    }, DEBOUNCE_MS);
   }
 
   function apply() {
+    clearTimeout(countTimer.current);
     router.push(searchHref({ ...parsed, criteria: draft }), { scroll: false });
     setOpen(false);
   }
@@ -104,13 +115,14 @@ export function FilterSheet({ parsed, options, locationSuggestions, total }: Pro
           <div className="flex-1 overflow-y-auto px-4 py-5">
             <FilterControls
               value={draft}
-              onChange={(patch) => void update(applyPatch(draft, patch))}
+              onChange={(patch) => update(applyPatch(draft, patch))}
+              debounceMs={0}
               options={options}
               locationSuggestions={locationSuggestions}
             />
           </div>
           <div className="flex items-center gap-3 border-t border-border px-4 py-3">
-            <button type="button" onClick={() => void update({})} className="min-h-11 px-3 text-sm font-semibold underline">
+            <button type="button" onClick={() => update({})} className="min-h-11 px-3 text-sm font-semibold underline">
               Clear all
             </button>
             <button

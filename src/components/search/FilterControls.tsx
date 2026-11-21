@@ -24,15 +24,22 @@ type Props = {
   onChange: (patch: Partial<SearchCriteria>) => void;
   options: FilterOptions;
   locationSuggestions: string[];
+  /** Pause before typed text is reported; 0 reports every keystroke (staged mobile sheet). */
+  debounceMs?: number;
 };
 
 const str = (n: number | undefined) => (n === undefined ? "" : String(n));
 
-/** Text/number input that keeps its own value and reports changes after a pause in typing. */
+/**
+ * Text/number input that keeps its own value and reports changes after a pause in typing
+ * (immediately when debounceMs is 0). It follows `value` when that changes from outside
+ * (e.g. Clear all), except while the user has an uncommitted edit.
+ */
 function DebouncedInput({
   label,
   value,
   onCommit,
+  debounceMs,
   type = "text",
   list,
   placeholder,
@@ -41,6 +48,7 @@ function DebouncedInput({
   label: string;
   value: string;
   onCommit: (value: string) => void;
+  debounceMs: number;
   type?: "text" | "number";
   list?: string;
   placeholder?: string;
@@ -48,8 +56,16 @@ function DebouncedInput({
 }) {
   const id = useId();
   const [draft, setDraft] = useState(value);
+  const [editing, setEditing] = useState(false);
+  const [prevValue, setPrevValue] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const commit = useRef(onCommit);
+
+  // Follow outside changes to `value` (React's "adjust state when a prop changes" pattern).
+  if (value !== prevValue) {
+    setPrevValue(value);
+    if (!editing) setDraft(value);
+  }
 
   useEffect(() => {
     commit.current = onCommit;
@@ -59,7 +75,15 @@ function DebouncedInput({
   function onInput(next: string) {
     setDraft(next);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => commit.current(next), DEBOUNCE_MS);
+    if (debounceMs <= 0) {
+      commit.current(next);
+      return;
+    }
+    setEditing(true);
+    timer.current = setTimeout(() => {
+      setEditing(false);
+      commit.current(next);
+    }, debounceMs);
   }
 
   return (
@@ -125,7 +149,7 @@ function CheckboxGroup<T extends string>({
 }
 
 /** Every search filter the provider supports. Stateless apart from debounced text inputs. */
-export function FilterControls({ value: c, onChange, options, locationSuggestions }: Props) {
+export function FilterControls({ value: c, onChange, options, locationSuggestions, debounceMs = DEBOUNCE_MS }: Props) {
   const listId = useId();
   const s = options.supports;
   const selectNumber = (key: keyof SearchCriteria) => (e: React.ChangeEvent<HTMLSelectElement>) =>
@@ -151,6 +175,7 @@ export function FilterControls({ value: c, onChange, options, locationSuggestion
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
         <div className="sm:col-span-2 lg:col-span-1">
           <DebouncedInput
+            debounceMs={debounceMs}
             label="Location"
             value={c.q ?? ""}
             list={listId}
@@ -183,15 +208,15 @@ export function FilterControls({ value: c, onChange, options, locationSuggestion
           <span className="hidden group-open:inline">Fewer filters ▴</span>
         </summary>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <DebouncedInput label="Minimum square footage" type="number" inputMode="numeric" value={str(c.minSqft)} onCommit={(v) => onChange({ minSqft: toNumber(v) })} />
-          <DebouncedInput label="Maximum square footage" type="number" inputMode="numeric" value={str(c.maxSqft)} onCommit={(v) => onChange({ maxSqft: toNumber(v) })} />
+          <DebouncedInput debounceMs={debounceMs} label="Minimum square footage" type="number" inputMode="numeric" value={str(c.minSqft)} onCommit={(v) => onChange({ minSqft: toNumber(v) })} />
+          <DebouncedInput debounceMs={debounceMs} label="Maximum square footage" type="number" inputMode="numeric" value={str(c.maxSqft)} onCommit={(v) => onChange({ maxSqft: toNumber(v) })} />
           {s.lotSize && (
             <Select label="Lot size (min acres)" options={LOT_OPTIONS} value={str(c.minLotAcres)} onChange={selectNumber("minLotAcres")} />
           )}
           {s.yearBuilt && (
             <>
-              <DebouncedInput label="Year built (from)" type="number" inputMode="numeric" value={str(c.minYearBuilt)} onCommit={(v) => onChange({ minYearBuilt: toNumber(v) })} />
-              <DebouncedInput label="Year built (to)" type="number" inputMode="numeric" value={str(c.maxYearBuilt)} onCommit={(v) => onChange({ maxYearBuilt: toNumber(v) })} />
+              <DebouncedInput debounceMs={debounceMs} label="Year built (from)" type="number" inputMode="numeric" value={str(c.minYearBuilt)} onCommit={(v) => onChange({ minYearBuilt: toNumber(v) })} />
+              <DebouncedInput debounceMs={debounceMs} label="Year built (to)" type="number" inputMode="numeric" value={str(c.maxYearBuilt)} onCommit={(v) => onChange({ maxYearBuilt: toNumber(v) })} />
             </>
           )}
           {s.garage && <Select label="Garage" options={GARAGE_OPTIONS} value={str(c.minGarage)} onChange={selectNumber("minGarage")} />}
