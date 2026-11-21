@@ -7,6 +7,7 @@ import {
   formatSqft,
   formatStatus,
   listingPath,
+  listingSlug,
 } from "@/domain/format";
 import type { Listing } from "@/domain/listing";
 
@@ -46,7 +47,7 @@ describe("format", () => {
       ref: { providerKey: "mock", listingId: "demo-0001" },
       address: { line1: "123 Lanternbrook Way", city: "Franklin", state: "TN", postalCode: "37064", displayAddress: true },
     } as Listing;
-    expect(listingPath(listing)).toBe("/homes/123-lanternbrook-way-franklin-demo-0001");
+    expect(listingPath(listing)).toBe("/homes/demo-0001/123-lanternbrook-way-franklin");
   });
 
   test("listing path omits a withheld address", () => {
@@ -54,7 +55,16 @@ describe("format", () => {
       ref: { providerKey: "mock", listingId: "demo-0002" },
       address: { line1: "9 Secret Rd", city: "Mount Juliet", state: "TN", postalCode: "37122", displayAddress: false },
     } as Listing;
-    expect(listingPath(listing)).toBe("/homes/mount-juliet-demo-0002");
+    expect(listingPath(listing)).toBe("/homes/demo-0002/mount-juliet");
+  });
+
+  test("listing path encodes an id containing a slash", () => {
+    const listing = {
+      ref: { providerKey: "mock", listingId: "a/b" },
+      address: { line1: "1 Main St", city: "Franklin", state: "TN", postalCode: "37064", displayAddress: true },
+    } as Listing;
+    expect(listingPath(listing)).toBe("/homes/a%2Fb/1-main-st-franklin");
+    expect(listingSlug(listing)).toBe("1-main-st-franklin");
   });
 });
 

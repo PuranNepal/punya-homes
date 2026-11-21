@@ -57,12 +57,24 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Clean, shareable URL. The listing id is always the last segment. */
+/** Readable URL slug: street (unless withheld) and city. */
+export function listingSlug(listing: Listing): string {
+  const parts = [listing.address.displayAddress ? listing.address.line1 : null, listing.address.city].filter(
+    (p): p is string => Boolean(p),
+  );
+  return slugify(parts.join(" "));
+}
+
+/** Canonical URL: the id is the lookup key, the slug is decoration and may be corrected by a redirect. */
 export function listingPath(listing: Listing): string {
-  const parts = [
-    listing.address.displayAddress ? listing.address.line1 : null,
-    listing.address.city,
-    listing.ref.listingId,
-  ].filter((p): p is string => Boolean(p));
-  return `/homes/${slugify(parts.join(" "))}`;
+  return `/homes/${encodeURIComponent(listing.ref.listingId)}/${listingSlug(listing)}`;
+}
+
+/** Route params may arrive percent-encoded; a malformed escape is used as-is. */
+export function decodeListingId(id: string): string {
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return id;
+  }
 }
