@@ -59,6 +59,20 @@ export function Footer({ settings, showPlaceholders, showIdxDisclaimer }: Props)
           <EqualHousingStatement text={settings.fairHousingStatement} />
         </div>
       </Container>
+      <Container className="border-t border-white/15 py-6">
+        <nav aria-label="Service areas">
+          <h2 className="font-sans text-sm font-semibold uppercase tracking-widest text-gold-500">Service areas</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            {settings.markets.map((m) => (
+              <li key={m.slug}>
+                <Link href={`/homes-for-sale/${m.slug}`} className="text-white/85 hover:text-white hover:underline">
+                  {m.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </Container>
       {showIdxDisclaimer && settings.idxDisclaimerText && (
         <Container className="border-t border-white/15 py-6">
           <p className="text-xs text-white/80">{settings.idxDisclaimerText}</p>
