@@ -1,0 +1,87 @@
+// Pure module (no `server-only`): imported by the proxy and by tests.
+// Never import this from a client component.
+import { z } from "zod";
+
+const emptyToUndefined = (v: unknown) => (v === "" ? undefined : v);
+
+/** Accepts only the exact string "true"; empty/unset → false; anything else is an error. */
+const strictBoolean = z.preprocess(
+  emptyToUndefined,
+  z
+    .enum(["true"], { message: 'must be exactly "true" or empty' })
+    .optional()
+    .transform((v) => v === "true"),
+);
+
+const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
+  z.preprocess(emptyToUndefined, z.enum(values).optional());
+
+const schema = z.object({
+  APP_MODE: z.preprocess(emptyToUndefined, z.enum(["development", "production"]).default("development")),
+  PROPERTY_DATA_PROVIDER: z.preprocess(
+    emptyToUndefined,
+    z.enum(["mock", "authorized_idx"]).default("mock"),
+  ),
+  IDX_INTEGRATION_KIND: optionalEnum(["api", "widget"] as const),
+  MOCK_WIDGET_MODE: strictBoolean,
+  IDX_AUTHORIZATION_CONFIRMED: strictBoolean,
+  PUBLIC_ACCESS: z.preprocess(emptyToUndefined, z.enum(["private", "public"]).default("private")),
+  SITE_ACCESS_PASSWORD: z.preprocess(
+    emptyToUndefined,
+    z.string().min(8, { message: "must be at least 8 characters" }).optional(),
+  ),
+  LAUNCH_APPROVED: strictBoolean,
+});
+
+export type AppEnv = {
+  APP_MODE: "development" | "production";
+  PROPERTY_DATA_PROVIDER: "mock" | "authorized_idx";
+  IDX_INTEGRATION_KIND: "api" | "widget" | undefined;
+  MOCK_WIDGET_MODE: boolean;
+  IDX_AUTHORIZATION_CONFIRMED: boolean;
+  PUBLIC_ACCESS: "private" | "public";
+  SITE_ACCESS_PASSWORD: string | undefined;
+  LAUNCH_APPROVED: boolean;
+};
+
+export class EnvError extends Error {
+  readonly issues: string[];
+  constructor(issues: string[]) {
+    super(`Invalid environment configuration:\n- ${issues.join("\n- ")}`);
+    this.name = "EnvError";
+    this.issues = issues;
+  }
+}
+
+export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    throw new EnvError(
+      result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`),
+    );
+  }
+  const d = result.data;
+  return {
+    APP_MODE: d.APP_MODE,
+    PROPERTY_DATA_PROVIDER: d.PROPERTY_DATA_PROVIDER,
+    IDX_INTEGRATION_KIND: d.IDX_INTEGRATION_KIND,
+    MOCK_WIDGET_MODE: d.MOCK_WIDGET_MODE,
+    IDX_AUTHORIZATION_CONFIRMED: d.IDX_AUTHORIZATION_CONFIRMED,
+    PUBLIC_ACCESS: d.PUBLIC_ACCESS,
+    SITE_ACCESS_PASSWORD: d.SITE_ACCESS_PASSWORD,
+    LAUNCH_APPROVED: d.LAUNCH_APPROVED,
+  };
+}
+
+let cached: AppEnv | undefined;
+
+/** Parsed `process.env`, cached for the life of the process. */
+export function getEnv(): AppEnv {
+  cached ??= parseEnv(process.env);
+  return cached;
+}
+
+/** Clears the getEnv cache. Tests only. */
+export function __resetEnvCacheForTests(): void {
+  cached = undefined;
+}

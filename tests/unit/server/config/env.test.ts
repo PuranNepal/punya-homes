@@ -1,0 +1,57 @@
+import { describe, expect, test } from "vitest";
+import { EnvError, parseEnv } from "@/server/config/env";
+
+function issuesOf(raw: Record<string, string | undefined>): string[] {
+  try {
+    parseEnv(raw);
+  } catch (e) {
+    if (e instanceof EnvError) return e.issues;
+    throw e;
+  }
+  throw new Error("expected parseEnv to throw");
+}
+
+describe("parseEnv", () => {
+  test("empty env yields safe defaults", () => {
+    expect(parseEnv({})).toEqual({
+      APP_MODE: "development",
+      PROPERTY_DATA_PROVIDER: "mock",
+      IDX_INTEGRATION_KIND: undefined,
+      MOCK_WIDGET_MODE: false,
+      IDX_AUTHORIZATION_CONFIRMED: false,
+      PUBLIC_ACCESS: "private",
+      SITE_ACCESS_PASSWORD: undefined,
+      LAUNCH_APPROVED: false,
+    });
+  });
+
+  test("boolean flag accepts exact 'true'", () => {
+    expect(parseEnv({ LAUNCH_APPROVED: "true" }).LAUNCH_APPROVED).toBe(true);
+  });
+
+  test("empty boolean flag is false", () => {
+    expect(parseEnv({ LAUNCH_APPROVED: "" }).LAUNCH_APPROVED).toBe(false);
+  });
+
+  test.each(["TRUE", "yes", "1"])("boolean flag rejects %s loudly", (value) => {
+    expect(issuesOf({ LAUNCH_APPROVED: value }).join(" ")).toContain("LAUNCH_APPROVED");
+  });
+
+  test("unknown APP_MODE is rejected", () => {
+    expect(issuesOf({ APP_MODE: "prod" }).join(" ")).toContain("APP_MODE");
+  });
+
+  test("short site password is rejected", () => {
+    expect(issuesOf({ SITE_ACCESS_PASSWORD: "short" }).join(" ")).toContain(
+      "SITE_ACCESS_PASSWORD",
+    );
+  });
+
+  test("empty site password means unset", () => {
+    expect(parseEnv({ SITE_ACCESS_PASSWORD: "" }).SITE_ACCESS_PASSWORD).toBeUndefined();
+  });
+
+  test("every bad key is reported", () => {
+    expect(issuesOf({ APP_MODE: "prod", LAUNCH_APPROVED: "yes" })).toHaveLength(2);
+  });
+});
