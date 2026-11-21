@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   formatBaths,
+  formatBeds,
   formatPrice,
   formatPropertyType,
   formatSqft,
@@ -54,5 +55,23 @@ describe("format", () => {
       address: { line1: "9 Secret Rd", city: "Mount Juliet", state: "TN", postalCode: "37122", displayAddress: false },
     } as Listing;
     expect(listingPath(listing)).toBe("/homes/mount-juliet-demo-0002");
+  });
+});
+
+describe("zero means unknown (IDX feeds often send 0)", () => {
+  test("zero price", () => {
+    expect(formatPrice(0)).toBe("Price not available");
+  });
+
+  test("zero sqft", () => {
+    expect(formatSqft(0)).toBeNull();
+  });
+
+  test("zero beds is a studio", () => {
+    expect(formatBeds(0)).toBe("Studio");
+  });
+
+  test("zero baths", () => {
+    expect(formatBaths(0, 0)).toBeNull();
   });
 });

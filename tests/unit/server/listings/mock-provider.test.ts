@@ -52,3 +52,22 @@ describe("listing service", () => {
     expect(await service.getById("demo-0001")).toBeNull();
   });
 });
+
+describe("listing service search", () => {
+  test("development search returns demo listings with a total", async () => {
+    const service = createListingService(provider, parseEnv({}));
+    const result = await service.search({ city: "franklin" });
+    expect(result.total).toBeGreaterThan(0);
+    expect(result.listings.every((l) => l.address.city === "Franklin")).toBe(true);
+  });
+
+  test("production search never returns demo listings", async () => {
+    const service = createListingService(provider, parseEnv({ APP_MODE: "production" }));
+    expect(await service.search({})).toMatchObject({ listings: [], total: 0 });
+  });
+
+  test("available filters come from the provider", async () => {
+    const service = createListingService(provider, parseEnv({}));
+    expect((await service.getAvailableFilters()).cities).toHaveLength(17);
+  });
+});

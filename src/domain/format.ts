@@ -3,23 +3,26 @@ import type { Listing, ListingStatus, PropertyType } from "./listing";
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const int = new Intl.NumberFormat("en-US");
 
+/** IDX feeds often send 0 to mean "unknown", so 0 is shown as unavailable. */
 export function formatPrice(price: number | null): string {
-  return price === null ? "Price not available" : usd.format(price);
+  return price === null || price <= 0 ? "Price not available" : usd.format(price);
 }
 
 /** (2, 1) → "2.5 ba". Returns null when there is no bath data. */
 export function formatBaths(full?: number, half?: number): string | null {
   if (full === undefined && half === undefined) return null;
   const total = (full ?? 0) + (half ?? 0) * 0.5;
+  if (total <= 0) return null;
   return `${total} ba`;
 }
 
 export function formatBeds(beds?: number): string | null {
-  return beds === undefined ? null : `${beds} bd`;
+  if (beds === undefined) return null;
+  return beds === 0 ? "Studio" : `${beds} bd`;
 }
 
 export function formatSqft(sqft?: number): string | null {
-  return sqft === undefined ? null : `${int.format(sqft)} sq ft`;
+  return sqft === undefined || sqft <= 0 ? null : `${int.format(sqft)} sq ft`;
 }
 
 const TYPE_LABELS: Record<PropertyType, string> = {
