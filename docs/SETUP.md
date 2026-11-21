@@ -77,3 +77,4 @@ The first e2e run needs browsers: `pnpm exec playwright install chromium webkit`
 - **Styles look wrong after editing `globals.css`:** stop the dev server, delete `.next/`, and start it again.
 - **The page keeps reloading by itself (dev server log shows "HMR hash mismatch"):** the dev build folder is stale. Stop the dev server, delete `.next/dev/`, and start it again. Avoid running `pnpm build` while `pnpm dev` is running.
 - **Map shows "Worker failed to load":** run `pnpm install` (or `node scripts/copy-maplibre-worker.mjs`) to copy the map worker into `public/vendor/`.
+- **Search shows "We couldn't load homes right now." and `pnpm db:up` says "Lock file is already being held":** the local database server stopped but left a lock behind. Make sure no `prisma dev` process is running, delete the folder `%LOCALAPPDATA%\prisma-dev-nodejs\Data\durable-streams\punya-homes\server.lock.lock`, then run `pnpm db:up` again. Your data is kept.
