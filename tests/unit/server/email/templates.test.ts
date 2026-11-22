@@ -37,6 +37,12 @@ describe("email templates", () => {
     expect(m.text).toContain("could not be found");
   });
 
+  test("agent email names the listing id and warns when the listing lookup failed", () => {
+    const m = agentNotificationEmail({ ...data, listing: null, listingFound: null, listingId: "demo-0042" }, SITE_DEFAULTS);
+    expect(m.text).toContain("Listing ID: demo-0042");
+    expect(m.text).toContain("could not be loaded");
+  });
+
   test("control characters in the name cannot break the subject header", () => {
     const m = agentNotificationEmail({ ...data, leadName: "Jordan\r\nBcc: x@evil" }, SITE_DEFAULTS);
     expect(m.subject).toBe("New showing request: Jordan Bcc: x@evil");

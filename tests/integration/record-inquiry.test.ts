@@ -3,6 +3,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { validateInquiry } from "@/domain/inquiry";
 import { getDb } from "@/server/db/client";
 import { recordInquiry, type InquiryRecordInput } from "@/server/leads/record-inquiry";
+import { submissionKey } from "@/server/leads/submission-key";
 
 const db = getDb();
 
@@ -205,5 +206,62 @@ describe("recordInquiry", () => {
     }) as PrismaClient;
     await expect(recordInquiry(failing, showingInput())).rejects.toThrow("boom");
     expect(await counts()).toEqual({ leads: 0, inquiries: 0, showings: 0, activities: 0, consents: 0, outbox: 0 });
+  });
+});
+
+describe("content-bound idempotency key", () => {
+  const nonce = "reused-page-nonce";
+  const keyed = (overrides: Partial<InquiryRecordInput>) => {
+    const input = showingInput(overrides);
+    return { ...input, submissionToken: submissionKey(nonce, input) };
+  };
+
+  test("same nonce, same content is a duplicate", async () => {
+    const first = await recordInquiry(db, keyed({}));
+    const second = await recordInquiry(db, keyed({}));
+    expect(first.duplicate).toBe(false);
+    expect(second.duplicate).toBe(true);
+    expect((await counts()).inquiries).toBe(1);
+  });
+
+  test("same nonce, different content is stored as a second inquiry", async () => {
+    await recordInquiry(db, keyed({}));
+    const question = await recordInquiry(db, keyed({ kind: "question", showing: undefined, message: "Is there a yard?" }));
+    expect(question.duplicate).toBe(false);
+    expect((await counts()).inquiries).toBe(2);
+  });
+});
+
+describe("lead dedupe: email, then phone", () => {
+  const contactInput = (overrides: Partial<InquiryRecordInput>) =>
+    showingInput({ kind: "contact", showing: undefined, message: "Hi", listingId: null, listing: null, ...overrides });
+
+  test("a phone-only lead who later adds an email stays one lead, with the email filled", async () => {
+    const a = await recordInquiry(db, contactInput({ email: null, emailNormalized: null }));
+    const b = await recordInquiry(db, contactInput({ submissionToken: "token-2" }));
+    expect(b.leadId).toBe(a.leadId);
+    expect(await db.lead.count()).toBe(1);
+    const lead = await db.lead.findUniqueOrThrow({ where: { id: a.leadId } });
+    expect(lead.emailNormalized).toBe("ada@example.com");
+    expect(lead.email).toBe("Ada@Example.com");
+  });
+
+  test("an email match wins over a phone match, and the phone lead's email is never overwritten", async () => {
+    const byPhone = await recordInquiry(db, contactInput({ email: null, emailNormalized: null }));
+    const byEmail = await recordInquiry(
+      db,
+      contactInput({ phone: null, phoneNormalized: null, submissionToken: "token-2" }),
+    );
+    expect(byEmail.leadId).not.toBe(byPhone.leadId);
+    const third = await recordInquiry(db, contactInput({ submissionToken: "token-3" }));
+    expect(third.leadId).toBe(byEmail.leadId);
+    expect((await db.lead.findUniqueOrThrow({ where: { id: byPhone.leadId } })).emailNormalized).toBeNull();
+  });
+
+  test("a phone match that already has a different email is reused without overwriting it", async () => {
+    const a = await recordInquiry(db, contactInput({ email: "first@example.com", emailNormalized: "first@example.com" }));
+    const b = await recordInquiry(db, contactInput({ submissionToken: "token-2" }));
+    expect(b.leadId).toBe(a.leadId);
+    expect((await db.lead.findUniqueOrThrow({ where: { id: a.leadId } })).emailNormalized).toBe("first@example.com");
   });
 });

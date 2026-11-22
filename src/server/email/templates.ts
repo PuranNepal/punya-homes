@@ -10,7 +10,10 @@ export type InquiryEmailData = {
   phone: string | null;
   message: string | null;
   listing: ListingSnapshot | null;
+  /** null: the lookup failed (or there is no listing). */
   listingFound: boolean | null;
+  /** The listing reference the visitor asked about, when any. */
+  listingId?: string | null;
   showing: { preferredDate: string; preferredTime: string } | null;
   preferences: unknown;
   marketingConsent: boolean;
@@ -113,13 +116,20 @@ export function agentNotificationEmail(d: InquiryEmailData, settings: SiteSettin
   ];
   if (d.listing) {
     rows.push(["Listing", listingLine(d.listing)], ["MLS #", d.listing.mlsId ?? "(none)"]);
+  } else if (d.listingId) {
+    rows.push(["Listing ID", d.listingId]);
   }
   if (d.showing) {
     rows.push(["Preferred date", d.showing.preferredDate], ["Preferred time", d.showing.preferredTime]);
   }
   rows.push(...preferenceRows(d.preferences));
   rows.push(["Marketing consent", d.marketingConsent ? "Yes" : "No"], ["Received", chicagoTime(d.receivedAt)]);
-  const warning = d.listingFound === false ? "The listing could not be found when this request was received." : null;
+  const warning =
+    d.listingFound === false
+      ? "The listing could not be found when this request was received."
+      : d.listingFound === null && d.listingId && !d.listing
+        ? "The listing details could not be loaded when this request was received."
+        : null;
   const { text, html } = render(`New ${KIND_LABEL[d.kind]}`, [], rows, warning, settings);
   return { subject: sanitizeHeaderValue(`New ${KIND_LABEL[d.kind]}: ${d.leadName}`), text, html, tag: "agent_notification" };
 }

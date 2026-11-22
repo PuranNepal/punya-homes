@@ -33,6 +33,16 @@ export function FormTabs({ tabs, active, param, anchor, listing, token, settings
     setSelected(active);
   }
 
+  // Each token is single-use. Forms remount on every tab switch, so they must start from the
+  // latest unspent token: a success token from the last submission, or a new one from the server.
+  // A token prop seen before (e.g. restored by back/forward) may already be spent, so it is ignored.
+  const [latestToken, setLatestToken] = useState(token);
+  const [propTokens, setPropTokens] = useState<string[]>([token]);
+  if (!propTokens.includes(token)) {
+    setPropTokens([...propTokens, token]);
+    setLatestToken(token);
+  }
+
   const current = tabs.find((t) => t.id === selected) ?? tabs[0];
   const hrefFor = (id: string) => `${pathname}?${param}=${id}${anchor ? `#${anchor}` : ""}`;
 
@@ -92,7 +102,14 @@ export function FormTabs({ tabs, active, param, anchor, listing, token, settings
         aria-labelledby={`tab-${param}-${current.id}`}
         className="mt-5"
       >
-        <InquiryForm key={current.kind} kind={current.kind} listing={listing} initialToken={token} settings={settings} />
+        <InquiryForm
+          key={current.kind}
+          kind={current.kind}
+          listing={listing}
+          initialToken={latestToken}
+          onToken={setLatestToken}
+          settings={settings}
+        />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { submitInquiry, type InquiryFormState } from "@/app/inquiry/actions";
 import { BATH_OPTIONS, BED_OPTIONS, MAX_PRICE_OPTIONS, MIN_PRICE_OPTIONS } from "@/components/search/options";
 import { Button } from "@/components/ui/Button";
@@ -16,6 +16,8 @@ type Props = {
   kind: InquiryKind;
   listing?: InquiryListing;
   initialToken: string;
+  /** Called with the token each submission returns, so a parent can hand it to the next form. */
+  onToken?: (token: string) => void;
   settings: Pick<SiteSettings, "agentLicensedName" | "brokerageName">;
 };
 
@@ -55,11 +57,15 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-export function InquiryForm({ kind, listing, initialToken, settings }: Props) {
+export function InquiryForm({ kind, listing, initialToken, onToken, settings }: Props) {
+  // The server action is passed directly (not wrapped) so the form still works without JavaScript.
   const [state, formAction, pending] = useActionState<InquiryFormState, FormData>(submitInquiry, {
     status: "idle",
     token: initialToken,
   });
+  useEffect(() => {
+    onToken?.(state.token);
+  }, [state.token, onToken]);
   const [dismissedToken, setDismissedToken] = useState<string | null>(null);
   const [bucket, setBucket] = useState<string | null>(null);
 

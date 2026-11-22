@@ -110,6 +110,37 @@ describe("retries and rate limiting", () => {
   });
 });
 
+describe("idempotency key", () => {
+  test("same token and same content gives the same submissionToken (a true double submit dedupes)", async () => {
+    const fields = contact();
+    await submitInquiry(idle, form(fields));
+    await submitInquiry(idle, form(fields));
+    const [a, b] = recordInquiry.mock.calls.map((c) => c[1].submissionToken);
+    expect(a).toBe(b);
+  });
+
+  test("same token reused for different content gives a different submissionToken (both are stored)", async () => {
+    const t = token();
+    await submitInquiry(idle, form(showing({ token: t, email: "same@example.com" })));
+    await submitInquiry(idle, form(contact({ token: t, email: "same@example.com", kind: "question", message: "Is it near a park?" })));
+    const [a, b] = recordInquiry.mock.calls.map((c) => c[1].submissionToken);
+    expect(a).toBeTruthy();
+    expect(b).not.toBe(a);
+    expect(verifyFormToken(t, SECRET, NOW)).toMatchObject({ ok: true });
+    const nonce = (verifyFormToken(t, SECRET, NOW) as { nonce: string }).nonce;
+    expect(a!.startsWith(nonce)).toBe(true);
+    expect(b!.startsWith(nonce)).toBe(true);
+  });
+
+  test("a different showing time on the same token is a different inquiry", async () => {
+    const t = token();
+    await submitInquiry(idle, form(showing({ token: t, email: "same@example.com" })));
+    await submitInquiry(idle, form(showing({ token: t, email: "same@example.com", preferredTime: "evening" })));
+    const [a, b] = recordInquiry.mock.calls.map((c) => c[1].submissionToken);
+    expect(b).not.toBe(a);
+  });
+});
+
 describe("submitInquiry", () => {
   test("honeypot gives fake success and stores nothing", async () => {
     const r = await submitInquiry(idle, form(contact({ website: "http://spam" })));
@@ -187,6 +218,19 @@ describe("submitInquiry", () => {
     const r = await submitInquiry(idle, form(showing({ listingId: "nope" })));
     expect(r.status).toBe("success");
     expect(recordInquiry.mock.calls[0]![1].listing).toMatchObject({ listingId: "nope", found: false, snapshot: null });
+  });
+
+  test("a listing lookup failure still records the lead, with an unknown listing", async () => {
+    getById.mockRejectedValue(new Error("provider down"));
+    const r = await submitInquiry(idle, form(showing()));
+    expect(r.status).toBe("success");
+    expect(recordInquiry).toHaveBeenCalledTimes(1);
+    expect(recordInquiry.mock.calls[0]![1].listing).toEqual({
+      providerKey: "unknown",
+      listingId: "demo-1",
+      found: null,
+      snapshot: null,
+    });
   });
 
   test("recordInquiry throwing returns a form error without throwing", async () => {

@@ -17,7 +17,8 @@ export type ListingSnapshot = {
 export type InquiryRecordInput = ValidatedInquiry & {
   submissionToken: string;
   ipHash: string | null;
-  listing: { providerKey: string; listingId: string; found: boolean; snapshot: ListingSnapshot | null } | null;
+  /** `found: null` means the lookup failed, so whether the listing exists is unknown. */
+  listing: { providerKey: string; listingId: string; found: boolean | null; snapshot: ListingSnapshot | null } | null;
 };
 
 export type InquiryRecordResult = { inquiryId: string; leadId: string; duplicate: boolean };
@@ -54,11 +55,14 @@ async function attempt(db: PrismaClient, input: InquiryRecordInput): Promise<Inq
     const existing = await tx.inquiry.findUnique({ where: { submissionToken: input.submissionToken } });
     if (existing) return { inquiryId: existing.id, leadId: existing.leadId, duplicate: true };
 
+    // Dedupe by normalized email, then by phone (spec §5.8). A phone match only gains the email
+    // if it has none; the email is free, because the email lookup above found no owner.
     let lead = input.emailNormalized
       ? await tx.lead.findUnique({ where: { emailNormalized: input.emailNormalized } })
-      : input.phoneNormalized
-        ? await tx.lead.findFirst({ where: { phoneNormalized: input.phoneNormalized }, orderBy: { createdAt: "asc" } })
-        : null;
+      : null;
+    if (!lead && input.phoneNormalized) {
+      lead = await tx.lead.findFirst({ where: { phoneNormalized: input.phoneNormalized }, orderBy: { createdAt: "asc" } });
+    }
 
     if (!lead) {
       lead = await tx.lead.create({

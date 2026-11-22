@@ -7,6 +7,7 @@ import { getEnv } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
 import { runOutboxNow } from "@/server/leads/outbox";
 import { recordInquiry, type InquiryRecordInput } from "@/server/leads/record-inquiry";
+import { submissionKey } from "@/server/leads/submission-key";
 import { getListingService } from "@/server/listings/listing-service";
 import { clientIp, hashIp } from "@/server/security/ip";
 import { issueFormToken, getSigningSecret, verifyFormToken } from "@/server/security/form-token";
@@ -77,10 +78,11 @@ export async function submitInquiry(_prev: InquiryFormState, formData: FormData)
     return fail({ form: "Too many requests. Please wait a few minutes and try again." }, submittedToken);
   }
 
-  try {
-    // 6. Listing snapshot comes from the server lookup only.
-    let listing: InquiryRecordInput["listing"] = null;
-    if (inquiry.listingId) {
+  // 6. Listing snapshot comes from the server lookup only. A lookup failure must not lose the lead:
+  //    the inquiry is stored with the listing marked unknown (found: null) and no snapshot.
+  let listing: InquiryRecordInput["listing"] = null;
+  if (inquiry.listingId) {
+    try {
       const found = await getListingService().getById(inquiry.listingId);
       listing = found
         ? {
@@ -96,10 +98,15 @@ export async function submitInquiry(_prev: InquiryFormState, formData: FormData)
             },
           }
         : { providerKey: "unknown", listingId: inquiry.listingId, found: false, snapshot: null };
+    } catch (err) {
+      console.error("Listing lookup for inquiry failed", err instanceof Error ? err.name : "unknown error");
+      listing = { providerKey: "unknown", listingId: inquiry.listingId, found: null, snapshot: null };
     }
+  }
 
-    // 7. Record.
-    await recordInquiry(getDb(), { ...inquiry, submissionToken: check.nonce, ipHash, listing });
+  // 7. Record.
+  try {
+    await recordInquiry(getDb(), { ...inquiry, submissionToken: submissionKey(check.nonce, inquiry), ipHash, listing });
   } catch (err) {
     console.error("Inquiry submission failed", err instanceof Error ? err.name : "unknown error");
     return fail({ form: "We couldn't send your message. Please try again in a moment." }, submittedToken);

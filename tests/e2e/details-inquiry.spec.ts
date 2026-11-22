@@ -103,6 +103,27 @@ test.describe("inquiry forms", () => {
     await expect.poll(() => mailCount(request, `New showing request: ${name}`), { timeout: 5000 }).toBe(1);
   });
 
+  test("a question sent after a showing request on another tab is also delivered", async ({ page, request }) => {
+    const showingName = uniqueName("tab-showing");
+    const questionName = uniqueName("tab-question");
+    await page.goto("/homes/demo-0001/x?inquiry=showing");
+    await fillShowing(page, showingName);
+    await page.waitForTimeout(MIN_FILL_MS);
+    await page.getByRole("button", { name: "Request a Showing" }).click();
+    await expect(page.getByRole("status")).toHaveText(SHOWING_OK);
+
+    await page.getByRole("tab", { name: "Ask a Question" }).click();
+    await page.getByLabel("Name", { exact: true }).fill(questionName);
+    await page.getByLabel("Email", { exact: true }).fill(uniqueEmail());
+    await page.getByLabel("Your question").fill("Is the yard fenced?");
+    await page.waitForTimeout(MIN_FILL_MS);
+    await page.getByRole("button", { name: "Send Question" }).click();
+    await expect(page.getByRole("status")).toHaveText(OTHER_OK);
+
+    await expect.poll(() => mailCount(request, `New showing request: ${showingName}`), { timeout: 5000 }).toBe(1);
+    await expect.poll(() => mailCount(request, `New question: ${questionName}`), { timeout: 5000 }).toBe(1);
+  });
+
   test("missing contact shows an error and keeps the typed name", async ({ page }) => {
     const name = uniqueName("invalid");
     await page.goto("/homes/demo-0001/x?inquiry=showing");

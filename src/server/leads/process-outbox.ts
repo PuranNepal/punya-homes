@@ -46,6 +46,7 @@ async function loadEmailData(db: PrismaClient, inquiryId: string): Promise<Inqui
     message: inquiry.message,
     listing: (inquiry.listingSnapshot as ListingSnapshot | null) ?? null,
     listingFound: inquiry.listingFound,
+    listingId: inquiry.listingId,
     showing: inquiry.showing
       ? { preferredDate: inquiry.showing.preferredDate, preferredTime: inquiry.showing.preferredTime }
       : null,
