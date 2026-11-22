@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { AppEnv } from "@/server/config/env";
+import { isDevServer, type AppEnv } from "@/server/config/env";
 
 const MIN_AGE_MS = 3_000;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -8,11 +8,14 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const DEV_ONLY_SIGNING_SECRET = "punya-homes-dev-only-signing-secret-not-for-production";
 let warned = false;
 
-/** Env secret; in development only, a fixed dev constant (with a one-time warning). */
+/**
+ * Env secret; on the local dev server only (`next dev`, APP_MODE=development), a fixed dev constant
+ * with a one-time warning. Everywhere else, including a hosted demo, the secret is required.
+ */
 export function getSigningSecret(env: AppEnv): string {
   if (env.TOKEN_SIGNING_SECRET) return env.TOKEN_SIGNING_SECRET;
-  if (env.APP_MODE === "production") {
-    throw new Error("TOKEN_SIGNING_SECRET is required in production.");
+  if (!isDevServer(env)) {
+    throw new Error("TOKEN_SIGNING_SECRET is required (at least 32 characters) outside the local dev server.");
   }
   if (!warned) {
     warned = true;

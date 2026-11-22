@@ -37,17 +37,32 @@ The local database breaks (Postgres error `08P01`, "Connection terminated") when
 ## Inquiries and email
 
 - Inquiry forms (details pages and `/contact`) save the lead in the database first, then queue emails in an outbox. Emails are sent after the response, so a slow or failing mail provider never blocks a visitor.
-- In development, emails are written to `.dev-mail/` and listed at http://localhost:3000/dev/mail (newest first; the page returns 404 outside development).
+- Under `pnpm dev` in development mode, emails are written to `.dev-mail/` and listed at http://localhost:3000/dev/mail (newest first). The page returns 404 everywhere else, including a hosted demo that runs `APP_MODE=development`, because it shows visitors' details.
 - A failed email is retried later, with a growing wait (up to 5 attempts). There is no scheduler yet: retries happen only when the next inquiry is processed or when someone runs `pnpm outbox:run`.
 - `pnpm outbox:run` processes any queued emails that are due. Safe to repeat: an email that was already sent is not sent again, even if marking it done failed (it stays reserved for 5 minutes and its id is logged; each message carries its outbox event id, so the dev file provider overwrites rather than duplicates).
 - Production email is not enabled yet: it waits on decision D3 (email provider). Until then `EMAIL_PROVIDER` defaults to `none` in production and nothing is sent.
 
 | Variable | Purpose |
 |---|---|
-| `TOKEN_SIGNING_SECRET` | Signs form tokens and keys IP hashes. Required in production (min 32 chars); development uses a built-in fallback. |
-| `EMAIL_PROVIDER` | `file` (development default; writes `.dev-mail/`) or `none` (production default). |
+| `TOKEN_SIGNING_SECRET` | Signs form tokens and keys IP hashes (min 32 chars). Only `pnpm dev` in development mode may run without it (a built-in, public fallback); a production server (`next start`, any hosted demo) refuses to start without it. |
+| `EMAIL_PROVIDER` | `file` (default only under `pnpm dev` in development mode; writes `.dev-mail/`) or `none` (the default everywhere else). |
 | `EMAIL_FROM` | From address on outgoing mail. |
 | `AGENT_NOTIFICATION_EMAIL` | Where new-inquiry notifications go. Unset = no agent notification is sent. The e2e tests set it to a `.test` address. |
+
+### Hosted demo settings
+
+A password-protected family demo on a hosting service runs a production server (`next start`) with demo data. Set:
+
+| Variable | Value |
+|---|---|
+| `APP_MODE` | `development` |
+| `PROPERTY_DATA_PROVIDER` | `mock` |
+| `PUBLIC_ACCESS` | `private` |
+| `SITE_ACCESS_PASSWORD` | a password (min 8 chars) |
+| `TOKEN_SIGNING_SECRET` | a random secret, 32+ chars (the server will not start without it) |
+| `EMAIL_PROVIDER` | `none`, until an email provider is chosen (decision D3) |
+
+On such a server `/dev/mail` is a 404 and the file email provider is off by default.
 
 ## What the banners mean
 

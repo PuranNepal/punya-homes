@@ -1,14 +1,15 @@
 import "server-only";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getEnv } from "@/server/config/env";
+import { getEnv, isDevServer } from "@/server/config/env";
 import { DEV_MAIL_DIR } from "@/server/email/email-provider";
 import { readStoredEmail } from "@/server/email/file-email";
 
 export const dynamic = "force-dynamic";
 
 export default async function DevMailMessagePage({ params }: { params: Promise<{ id: string }> }) {
-  if (getEnv().APP_MODE !== "development") notFound();
+  // Dev server only: a hosted demo runs APP_MODE=development too, and these pages show visitors' details.
+  if (!isDevServer(getEnv())) notFound();
   const { id } = await params;
   const mail = await readStoredEmail(DEV_MAIL_DIR, id);
   if (!mail) notFound();

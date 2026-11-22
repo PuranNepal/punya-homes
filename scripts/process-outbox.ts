@@ -13,7 +13,9 @@ config({ path: ".env.local" });
 config();
 
 async function main() {
-  const env = parseEnv(process.env);
+  // A local developer tool: unless NODE_ENV says otherwise, treat it like `next dev` so the default
+  // email provider matches the dev server's (file, viewable at /dev/mail).
+  const env = parseEnv({ ...process.env, NODE_ENV: process.env.NODE_ENV ?? "development" });
   const db = new PrismaClient({ adapter: new PrismaPg(pgAdapterConfig(process.env)) });
   try {
     // Phase 1 settings are typed defaults, matching getSiteSettings().

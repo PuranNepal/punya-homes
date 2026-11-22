@@ -1,14 +1,15 @@
 import "server-only";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getEnv } from "@/server/config/env";
+import { getEnv, isDevServer } from "@/server/config/env";
 import { DEV_MAIL_DIR } from "@/server/email/email-provider";
 import { listStoredEmails } from "@/server/email/file-email";
 
 export const dynamic = "force-dynamic";
 
 export default async function DevMailPage() {
-  if (getEnv().APP_MODE !== "development") notFound();
+  // Dev server only: a hosted demo runs APP_MODE=development too, and these pages show visitors' details.
+  if (!isDevServer(getEnv())) notFound();
   const emails = await listStoredEmails(DEV_MAIL_DIR);
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">

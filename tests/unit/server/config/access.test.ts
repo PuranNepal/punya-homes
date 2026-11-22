@@ -64,6 +64,15 @@ describe("assertStartupConfig", () => {
     ).toThrow(/TOKEN_SIGNING_SECRET/);
   });
 
+  test("a production server (NODE_ENV=production) without TOKEN_SIGNING_SECRET is refused, even in development mode", () => {
+    expect(() =>
+      assertStartupConfig({ ...defaults, APP_MODE: "development", NODE_ENV: "production", TOKEN_SIGNING_SECRET: undefined }),
+    ).toThrow(/TOKEN_SIGNING_SECRET/);
+    expect(() =>
+      assertStartupConfig({ ...defaults, NODE_ENV: "production", TOKEN_SIGNING_SECRET: "s".repeat(32) }),
+    ).not.toThrow();
+  });
+
   test("mock provider starts", () => {
     expect(() => assertStartupConfig(defaults)).not.toThrow();
   });

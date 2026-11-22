@@ -27,11 +27,21 @@ describe("parseEnv", () => {
       MAP_TILE_URL: undefined,
       MAP_TILE_ATTRIBUTION: undefined,
       TOKEN_SIGNING_SECRET: undefined,
-      EMAIL_PROVIDER: "file",
+      EMAIL_PROVIDER: "none",
       EMAIL_FROM: "Punya Homes <no-reply@punyahomes.invalid>",
       AGENT_NOTIFICATION_EMAIL: undefined,
       DATABASE_POOL_MAX: 1,
+      NODE_ENV: undefined,
     });
+  });
+
+  test("EMAIL_PROVIDER defaults to file only on the dev server (next dev) in development mode", () => {
+    expect(parseEnv({ NODE_ENV: "development" }).EMAIL_PROVIDER).toBe("file");
+    // The hosted family demo: APP_MODE=development on a production server.
+    expect(parseEnv({ NODE_ENV: "production" }).EMAIL_PROVIDER).toBe("none");
+    expect(parseEnv({ NODE_ENV: "test" }).EMAIL_PROVIDER).toBe("none");
+    expect(parseEnv({ APP_MODE: "production", NODE_ENV: "development" }).EMAIL_PROVIDER).toBe("none");
+    expect(parseEnv({ NODE_ENV: "production" }).NODE_ENV).toBe("production");
   });
 
   test("DATABASE_POOL_MAX: 1 in development, driver default in production, explicit value wins", () => {

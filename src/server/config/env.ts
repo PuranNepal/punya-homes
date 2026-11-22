@@ -43,6 +43,8 @@ const schema = z.object({
   EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().default("Punya Homes <no-reply@punyahomes.invalid>")),
   AGENT_NOTIFICATION_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
   DATABASE_POOL_MAX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).optional()),
+  // Set by Next.js itself: "development" under `next dev`, "production" under `next start`.
+  NODE_ENV: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 
 export type AppEnv = {
@@ -63,7 +65,7 @@ export type AppEnv = {
   MAP_TILE_ATTRIBUTION: string | undefined;
   /** Signs form tokens and keys IP hashes. Required in production (>= 32 chars). */
   TOKEN_SIGNING_SECRET: string | undefined;
-  /** "file" writes messages to .dev-mail/ (development default); "none" sends nothing (production default until D3). */
+  /** "file" writes messages to .dev-mail/ (default only on the dev server); "none" sends nothing (every other default until D3). */
   EMAIL_PROVIDER: "file" | "none";
   EMAIL_FROM: string;
   /** Where agent notification emails go. Unset = notifications are skipped. */
@@ -73,7 +75,18 @@ export type AppEnv = {
    * database corrupts under concurrent connections. Unset in production = the driver default.
    */
   DATABASE_POOL_MAX: number | undefined;
+  /**
+   * The Node/Next.js environment. Dev-only conveniences (the /dev/mail viewer, the file email
+   * default, the built-in signing secret) need NODE_ENV=development as well as APP_MODE=development,
+   * so a hosted demo (APP_MODE=development on `next start`) never gets them.
+   */
+  NODE_ENV: string | undefined;
 };
+
+/** True only on the local dev server (`next dev`) in development mode. */
+export function isDevServer(env: { APP_MODE: string; NODE_ENV?: string | undefined }): boolean {
+  return env.APP_MODE === "development" && env.NODE_ENV === "development";
+}
 
 export class EnvError extends Error {
   readonly issues: string[];
@@ -106,10 +119,11 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     MAP_TILE_URL: d.MAP_TILE_URL,
     MAP_TILE_ATTRIBUTION: d.MAP_TILE_ATTRIBUTION,
     TOKEN_SIGNING_SECRET: d.TOKEN_SIGNING_SECRET,
-    EMAIL_PROVIDER: d.EMAIL_PROVIDER ?? (d.APP_MODE === "production" ? "none" : "file"),
+    EMAIL_PROVIDER: d.EMAIL_PROVIDER ?? (isDevServer(d) ? "file" : "none"),
     EMAIL_FROM: d.EMAIL_FROM,
     AGENT_NOTIFICATION_EMAIL: d.AGENT_NOTIFICATION_EMAIL,
     DATABASE_POOL_MAX: d.DATABASE_POOL_MAX ?? (d.APP_MODE === "development" ? 1 : undefined),
+    NODE_ENV: d.NODE_ENV,
   };
 }
 

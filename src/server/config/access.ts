@@ -38,6 +38,13 @@ export function assertStartupConfig(env: AppEnv): void {
       "APP_MODE=production requires TOKEN_SIGNING_SECRET (at least 32 characters).",
     );
   }
+  // A production server (`next start`), e.g. a hosted demo with APP_MODE=development, never uses the
+  // public development-only signing secret.
+  if (env.NODE_ENV === "production" && !env.TOKEN_SIGNING_SECRET) {
+    throw new StartupConfigError(
+      "A production server (NODE_ENV=production) requires TOKEN_SIGNING_SECRET (at least 32 characters), even with APP_MODE=development.",
+    );
+  }
   if (env.PROPERTY_DATA_PROVIDER !== "authorized_idx") return;
   if (!env.IDX_AUTHORIZATION_CONFIRMED) {
     throw new StartupConfigError(
