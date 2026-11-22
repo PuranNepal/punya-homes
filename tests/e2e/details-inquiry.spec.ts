@@ -46,10 +46,12 @@ test.describe("details page", () => {
   test("homepage card opens the details page", async ({ page }) => {
     await page.goto("/");
     const card = page.getByTestId("featured-grid").locator(":scope > li").first();
+    const street = (await card.locator("p.font-medium").first().innerText()).trim();
+    expect(street).not.toBe("");
     await card.getByRole("link", { name: /View Details/ }).click();
     await expect(page).toHaveURL(/\/homes\/demo-[^/]+\/[^/]+$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(street);
     await expect(page.getByText("DEMO", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/MLS #DEMO-/).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Listing attribution" })).toBeVisible();
