@@ -6,6 +6,9 @@ const SHOWING_OK = "Your showing request has been received. Punya will contact y
 const OTHER_OK = "Thank you — your message has been sent. Punya will get back to you soon.";
 // The form token enforces a 3-second minimum fill time; submitting sooner is silently dropped.
 const MIN_FILL_MS = 3200;
+// Emails are sent after the response. The dev database uses one connection per process
+// (DATABASE_POOL_MAX), so under the parallel run delivery can take several seconds.
+const MAIL_TIMEOUT_MS = 20_000;
 
 /** Today plus `days`, as YYYY-MM-DD in Chicago (the site's reference time zone). */
 function chicagoDateAhead(days: number): string {
@@ -100,7 +103,7 @@ test.describe("inquiry forms", () => {
     await page.waitForTimeout(MIN_FILL_MS);
     await page.getByRole("button", { name: "Request a Showing" }).click();
     await expect(page.getByRole("status")).toHaveText(SHOWING_OK);
-    await expect.poll(() => mailCount(request, `New showing request: ${name}`), { timeout: 5000 }).toBe(1);
+    await expect.poll(() => mailCount(request, `New showing request: ${name}`), { timeout: MAIL_TIMEOUT_MS }).toBe(1);
   });
 
   test("a question sent after a showing request on another tab is also delivered", async ({ page, request }) => {
@@ -120,8 +123,8 @@ test.describe("inquiry forms", () => {
     await page.getByRole("button", { name: "Send Question" }).click();
     await expect(page.getByRole("status")).toHaveText(OTHER_OK);
 
-    await expect.poll(() => mailCount(request, `New showing request: ${showingName}`), { timeout: 5000 }).toBe(1);
-    await expect.poll(() => mailCount(request, `New question: ${questionName}`), { timeout: 5000 }).toBe(1);
+    await expect.poll(() => mailCount(request, `New showing request: ${showingName}`), { timeout: MAIL_TIMEOUT_MS }).toBe(1);
+    await expect.poll(() => mailCount(request, `New question: ${questionName}`), { timeout: MAIL_TIMEOUT_MS }).toBe(1);
   });
 
   test("missing contact shows an error and keeps the typed name", async ({ page }) => {
@@ -144,7 +147,7 @@ test.describe("inquiry forms", () => {
     await page.waitForTimeout(MIN_FILL_MS);
     await page.getByRole("button", { name: "Request a Showing" }).dblclick();
     await expect(page.getByRole("status")).toHaveText(SHOWING_OK);
-    await expect.poll(() => mailCount(request, `New showing request: ${name}`), { timeout: 5000 }).toBe(1);
+    await expect.poll(() => mailCount(request, `New showing request: ${name}`), { timeout: MAIL_TIMEOUT_MS }).toBe(1);
     // Give any stray second delivery time to appear, then confirm it did not.
     await page.waitForTimeout(1500);
     expect(await mailCount(request, `New showing request: ${name}`)).toBe(1);
