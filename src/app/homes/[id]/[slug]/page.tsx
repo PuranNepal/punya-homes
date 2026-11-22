@@ -9,6 +9,7 @@ import { MobileContactBar } from "@/components/listing-detail/MobileContactBar";
 import { SimilarHomes } from "@/components/listing-detail/SimilarHomes";
 import { Badge } from "@/components/ui/Badge";
 import { Container } from "@/components/ui/Container";
+import type { Listing } from "@/domain/listing";
 import { decodeListingId, formatPrice, formatStatus, listingPath, listingSlug } from "@/domain/format";
 import { getEnv } from "@/server/config/env";
 import { getListingService } from "@/server/listings/listing-service";
@@ -20,6 +21,16 @@ const TABS: FormTab[] = [
   { id: "question", label: "Ask a Question", kind: "question" },
   { id: "message", label: "Send a Message", kind: "property_info" },
 ];
+
+/** Similar homes are optional: a failure hides the section instead of breaking the page. */
+async function similarHomes(listing: Listing): Promise<Listing[]> {
+  try {
+    return await getListingService().getSimilar(listing);
+  } catch (err) {
+    console.error("Similar homes failed", err instanceof Error ? err.name : "unknown error");
+    return [];
+  }
+}
 
 export async function generateMetadata({ params }: PageProps<"/homes/[id]/[slug]">): Promise<Metadata> {
   const listing = await getListingService().getById(decodeListingId((await params).id));
@@ -86,7 +97,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
           <ContactPanel settings={settings} />
         </aside>
       </div>
-      <SimilarHomes listings={await getListingService().getSimilar(listing)} />
+      <SimilarHomes listings={await similarHomes(listing)} />
       <MobileContactBar settings={settings} />
     </Container>
   );

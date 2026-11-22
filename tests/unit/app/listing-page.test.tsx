@@ -7,6 +7,7 @@ import { generateDemoListings } from "@/server/listings/mock/generate";
 const all = generateDemoListings({ seed: 20261121, count: 120, markets: MARKETS, referenceDate: "2026-11-01" });
 const house = all.find((l) => l.propertyType === "single_family" && l.address.displayAddress)!;
 
+const getSimilar = vi.fn(async (): Promise<unknown[]> => []);
 const redirect = vi.fn((path: string) => {
   throw new Error(`NEXT_REDIRECT:${path}`);
 });
@@ -25,7 +26,7 @@ vi.mock("@/server/config/env", () => ({ getEnv: () => ({ APP_MODE: "development"
 vi.mock("@/server/listings/listing-service", () => ({
   getListingService: () => ({
     getById: async (id: string) => all.find((l) => l.ref.listingId === id) ?? null,
-    getSimilar: async () => [],
+    getSimilar: () => getSimilar(),
   }),
 }));
 
@@ -38,6 +39,8 @@ const slugProps = (id: string, slug: string) =>
   ({ params: Promise.resolve({ id, slug }), searchParams: Promise.resolve({}) }) as PageProps<"/homes/[id]/[slug]">;
 
 beforeEach(() => {
+  getSimilar.mockReset();
+  getSimilar.mockResolvedValue([]);
   redirect.mockClear();
   notFound.mockClear();
 });
@@ -69,6 +72,22 @@ describe("/homes/[id]/[slug]", () => {
     render(await SlugPage(slugProps(house.ref.listingId, listingSlug(house))));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(house.address.line1);
     expect(screen.getByText("DEMO")).toBeInTheDocument();
+  });
+
+  test("similar homes render when available", async () => {
+    getSimilar.mockResolvedValue(all.filter((l) => l.ref.listingId !== house.ref.listingId).slice(0, 2));
+    render(await SlugPage(slugProps(house.ref.listingId, listingSlug(house))));
+    expect(screen.getByRole("heading", { name: "Similar homes" })).toBeInTheDocument();
+  });
+
+  test("a similar-homes failure still renders the page, without the section, and logs the error name only", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    getSimilar.mockRejectedValue(new TypeError("provider down for buyer@example.com"));
+    render(await SlugPage(slugProps(house.ref.listingId, listingSlug(house))));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(house.address.line1);
+    expect(screen.queryByRole("heading", { name: "Similar homes" })).toBeNull();
+    expect(error).toHaveBeenCalledWith("Similar homes failed", "TypeError");
+    error.mockRestore();
   });
 
   test("metadata title", async () => {
