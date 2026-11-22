@@ -3,6 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { seedDemoListings } from "../../prisma/seed";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getDb } from "@/server/db/client";
+import { pgAdapterConfig } from "@/server/db/pool-config";
 import { DemoDataUnavailableError } from "@/server/listings/mock/demo-source";
 import { PrismaDemoListingSource } from "@/server/listings/mock/prisma-demo-source";
 
@@ -45,7 +46,9 @@ describe("PrismaDemoListingSource", () => {
 
   test("unreachable database is reported as unavailable", async () => {
     const bad = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: "postgres://postgres:postgres@localhost:1/none?connect_timeout=2" }),
+      adapter: new PrismaPg(
+        pgAdapterConfig({ ...process.env, DATABASE_URL: "postgres://postgres:postgres@localhost:1/none?connect_timeout=2" }),
+      ),
     });
     await expect(new PrismaDemoListingSource(bad).loadAll()).rejects.toBeInstanceOf(DemoDataUnavailableError);
     await bad.$disconnect();

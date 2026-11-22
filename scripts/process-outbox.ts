@@ -5,6 +5,7 @@ import { SITE_DEFAULTS } from "../src/config/site-defaults";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { LocalCrmProvider } from "../src/server/crm/local-crm";
 import { parseEnv } from "../src/server/config/env";
+import { pgAdapterConfig } from "../src/server/db/pool-config";
 import { getEmailProvider } from "../src/server/email/email-provider";
 import { processOutbox } from "../src/server/leads/process-outbox";
 
@@ -12,10 +13,8 @@ config({ path: ".env.local" });
 config();
 
 async function main() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is not set. See docs/SETUP.md.");
   const env = parseEnv(process.env);
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  const db = new PrismaClient({ adapter: new PrismaPg(pgAdapterConfig(process.env)) });
   try {
     // Phase 1 settings are typed defaults, matching getSiteSettings().
     const result = await processOutbox({

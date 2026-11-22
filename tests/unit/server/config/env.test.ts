@@ -30,7 +30,16 @@ describe("parseEnv", () => {
       EMAIL_PROVIDER: "file",
       EMAIL_FROM: "Punya Homes <no-reply@punyahomes.invalid>",
       AGENT_NOTIFICATION_EMAIL: undefined,
+      DATABASE_POOL_MAX: 1,
     });
+  });
+
+  test("DATABASE_POOL_MAX: 1 in development, driver default in production, explicit value wins", () => {
+    expect(parseEnv({ APP_MODE: "production" }).DATABASE_POOL_MAX).toBeUndefined();
+    expect(parseEnv({ DATABASE_POOL_MAX: "4" }).DATABASE_POOL_MAX).toBe(4);
+    expect(parseEnv({ APP_MODE: "production", DATABASE_POOL_MAX: "10" }).DATABASE_POOL_MAX).toBe(10);
+    expect(issuesOf({ DATABASE_POOL_MAX: "0" }).join(" ")).toContain("DATABASE_POOL_MAX");
+    expect(issuesOf({ DATABASE_POOL_MAX: "1.5" }).join(" ")).toContain("DATABASE_POOL_MAX");
   });
 
   test("EMAIL_PROVIDER defaults by mode and can be set explicitly", () => {

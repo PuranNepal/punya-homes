@@ -42,6 +42,7 @@ const schema = z.object({
   EMAIL_PROVIDER: optionalEnum(["file", "none"] as const),
   EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().default("Punya Homes <no-reply@punyahomes.invalid>")),
   AGENT_NOTIFICATION_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
+  DATABASE_POOL_MAX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).optional()),
 });
 
 export type AppEnv = {
@@ -67,6 +68,11 @@ export type AppEnv = {
   EMAIL_FROM: string;
   /** Where agent notification emails go. Unset = notifications are skipped. */
   AGENT_NOTIFICATION_EMAIL: string | undefined;
+  /**
+   * Max Postgres connections per process. Development defaults to 1: the local `prisma dev`
+   * database corrupts under concurrent connections. Unset in production = the driver default.
+   */
+  DATABASE_POOL_MAX: number | undefined;
 };
 
 export class EnvError extends Error {
@@ -103,6 +109,7 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     EMAIL_PROVIDER: d.EMAIL_PROVIDER ?? (d.APP_MODE === "production" ? "none" : "file"),
     EMAIL_FROM: d.EMAIL_FROM,
     AGENT_NOTIFICATION_EMAIL: d.AGENT_NOTIFICATION_EMAIL,
+    DATABASE_POOL_MAX: d.DATABASE_POOL_MAX ?? (d.APP_MODE === "development" ? 1 : undefined),
   };
 }
 

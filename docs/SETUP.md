@@ -23,6 +23,8 @@ The defaults in `.env.example` are safe: development mode, fictional demo listin
 
 If `pnpm db:up` prints different ports than the defaults, copy the **TCP** URLs from `pnpm exec prisma dev ls` into `DATABASE_URL` and `SHADOW_DATABASE_URL` in `.env.local`.
 
+The local database breaks (Postgres error `08P01`, "Connection terminated") when one process opens several connections at once, so in development each process uses a single connection (`DATABASE_POOL_MAX`, default `1` when `APP_MODE=development`). Requests then wait their turn for the database, so the parallel e2e run is slower than it would be with a pool. Production leaves the pool at the driver default unless `DATABASE_POOL_MAX` is set.
+
 ## Database commands
 
 | Command | What it does |

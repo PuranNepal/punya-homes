@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { MARKETS } from "../src/config/markets";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { pgAdapterConfig } from "../src/server/db/pool-config";
 import { DEMO_COUNT, DEMO_REFERENCE_DATE, DEMO_SEED } from "../src/server/listings/mock/demo-constants";
 import { generateDemoListings } from "../src/server/listings/mock/generate";
 
@@ -30,7 +31,7 @@ export async function seedDemoListings(db: PrismaClient): Promise<number> {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   config({ path: ".env.local" });
   config();
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+  const db = new PrismaClient({ adapter: new PrismaPg(pgAdapterConfig(process.env)) });
   seedDemoListings(db)
     .then((n) => console.log(`Seeded ${n} demo listings.`))
     .finally(() => db.$disconnect());
