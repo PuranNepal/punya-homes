@@ -55,13 +55,18 @@ async function attempt(db: PrismaClient, input: InquiryRecordInput): Promise<Inq
     const existing = await tx.inquiry.findUnique({ where: { submissionToken: input.submissionToken } });
     if (existing) return { inquiryId: existing.id, leadId: existing.leadId, duplicate: true };
 
-    // Dedupe by normalized email, then by phone (spec §5.8). A phone match only gains the email
-    // if it has none; the email is free, because the email lookup above found no owner.
+    // Dedupe by normalized email, then by phone (spec §5.8). With an email given, the phone fallback
+    // only matches a lead that has no email yet (it then gains this one, which is free because the
+    // email lookup found no owner). A phone lead with a different email is another person: merging
+    // would send this visitor's confirmation to that other address.
     let lead = input.emailNormalized
       ? await tx.lead.findUnique({ where: { emailNormalized: input.emailNormalized } })
       : null;
     if (!lead && input.phoneNormalized) {
-      lead = await tx.lead.findFirst({ where: { phoneNormalized: input.phoneNormalized }, orderBy: { createdAt: "asc" } });
+      lead = await tx.lead.findFirst({
+        where: { phoneNormalized: input.phoneNormalized, ...(input.emailNormalized ? { emailNormalized: null } : {}) },
+        orderBy: { createdAt: "asc" },
+      });
     }
 
     if (!lead) {

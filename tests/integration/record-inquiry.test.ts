@@ -258,10 +258,18 @@ describe("lead dedupe: email, then phone", () => {
     expect((await db.lead.findUniqueOrThrow({ where: { id: byPhone.leadId } })).emailNormalized).toBeNull();
   });
 
-  test("a phone match that already has a different email is reused without overwriting it", async () => {
+  test("a phone match that already has a different email is a different person: new lead, nothing overwritten", async () => {
+    // Merging would send this visitor's confirmation to the other person's address and lose their email.
     const a = await recordInquiry(db, contactInput({ email: "first@example.com", emailNormalized: "first@example.com" }));
     const b = await recordInquiry(db, contactInput({ submissionToken: "token-2" }));
-    expect(b.leadId).toBe(a.leadId);
+    expect(b.leadId).not.toBe(a.leadId);
     expect((await db.lead.findUniqueOrThrow({ where: { id: a.leadId } })).emailNormalized).toBe("first@example.com");
+    expect((await db.lead.findUniqueOrThrow({ where: { id: b.leadId } })).emailNormalized).toBe("ada@example.com");
+  });
+
+  test("a phone-only inquiry still matches a phone lead that has an email", async () => {
+    const a = await recordInquiry(db, contactInput({}));
+    const b = await recordInquiry(db, contactInput({ email: null, emailNormalized: null, submissionToken: "token-2" }));
+    expect(b.leadId).toBe(a.leadId);
   });
 });
