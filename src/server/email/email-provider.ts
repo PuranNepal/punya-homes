@@ -2,7 +2,15 @@
 import type { AppEnv } from "@/server/config/env";
 import { FileEmailProvider } from "./file-email";
 
-export type EmailMessage = { to: string; subject: string; text: string; html: string; tag: string };
+export type EmailMessage = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  tag: string;
+  /** Stable per logical message (the outbox event id). A provider uses it so a resend never duplicates. */
+  idempotencyKey?: string;
+};
 
 export interface EmailProvider {
   readonly key: string;

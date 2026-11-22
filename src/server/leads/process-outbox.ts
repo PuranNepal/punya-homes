@@ -26,6 +26,7 @@ export type ProcessOutboxResult = { done: number; retried: number; failed: numbe
 const MAX_ATTEMPTS = 5;
 const CLAIM_LEASE_MS = 5 * 60_000;
 const SKIPPED = "skipped: no recipient/provider";
+const DONE_RETRY_DELAY_MS = 200;
 
 type Outcome = { skipped: boolean };
 
@@ -62,33 +63,48 @@ function inquiryIdOf(payload: unknown): string {
   return id;
 }
 
-async function handle(deps: ProcessOutboxDeps, type: string, payload: unknown): Promise<Outcome> {
-  const inquiryId = inquiryIdOf(payload);
-  switch (type) {
+async function handle(deps: ProcessOutboxDeps, event: { id: string; type: string; payload: unknown }): Promise<Outcome> {
+  const inquiryId = inquiryIdOf(event.payload);
+  // The event id is stable across retries, so a provider can drop a resend of the same message.
+  const idempotencyKey = event.id;
+  switch (event.type) {
     case "crm.sync_inquiry":
       await deps.crm.syncInquiry(inquiryId);
       return { skipped: false };
     case "email.agent_notification": {
       if (!deps.email || !deps.agentEmail) return { skipped: true };
       const data = await loadEmailData(deps.db, inquiryId);
-      await deps.email.send({ to: deps.agentEmail, ...agentNotificationEmail(data, deps.settings) });
+      await deps.email.send({ to: deps.agentEmail, ...agentNotificationEmail(data, deps.settings), idempotencyKey });
       return { skipped: false };
     }
     case "email.visitor_confirmation": {
       if (!deps.email) return { skipped: true };
       const data = await loadEmailData(deps.db, inquiryId);
       if (!data.email) return { skipped: true };
-      await deps.email.send({ to: data.email, ...visitorConfirmationEmail(data, deps.settings) });
+      await deps.email.send({ to: data.email, ...visitorConfirmationEmail(data, deps.settings), idempotencyKey });
       return { skipped: false };
     }
     default:
-      throw new Error(`unknown outbox event type: ${type}`);
+      throw new Error(`unknown outbox event type: ${event.type}`);
   }
 }
 
 /** Errors may carry personal data in odd cases; keep only the message, capped. */
 function errorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 500);
+}
+
+async function markDone(db: PrismaClient, id: string, now: Date, outcome: Outcome): Promise<boolean> {
+  const data = { status: "DONE" as const, processedAt: now, lastError: outcome.skipped ? SKIPPED : null };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await db.outboxEvent.update({ where: { id }, data });
+      return true;
+    } catch {
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, DONE_RETRY_DELAY_MS));
+    }
+  }
+  return false;
 }
 
 export async function processOutbox(deps: ProcessOutboxDeps): Promise<ProcessOutboxResult> {
@@ -112,13 +128,9 @@ export async function processOutbox(deps: ProcessOutboxDeps): Promise<ProcessOut
     if (claimed.count === 0) continue;
     const attempts = event.attempts + 1;
 
+    let outcome: Outcome;
     try {
-      const outcome = await handle(deps, event.type, event.payload);
-      await db.outboxEvent.update({
-        where: { id: event.id },
-        data: { status: "DONE", processedAt: now, lastError: outcome.skipped ? SKIPPED : null },
-      });
-      result.done++;
+      outcome = await handle(deps, event);
     } catch (error) {
       const lastError = errorMessage(error);
       if (attempts < MAX_ATTEMPTS) {
@@ -135,7 +147,13 @@ export async function processOutbox(deps: ProcessOutboxDeps): Promise<ProcessOut
         result.failed++;
       }
       console.error(`outbox event ${event.id} (${event.type}) failed, attempt ${attempts}`);
+      continue;
     }
+
+    // The work succeeded, so it must never be retried with backoff (that would send a duplicate).
+    // If the DONE write fails twice, the claim lease stays in place and the event id is logged.
+    if (await markDone(db, event.id, now, outcome)) result.done++;
+    else console.error(`outbox event ${event.id} succeeded but could not be marked DONE; left leased`);
   }
   return result;
 }

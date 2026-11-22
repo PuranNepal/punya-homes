@@ -36,7 +36,8 @@ If `pnpm db:up` prints different ports than the defaults, copy the **TCP** URLs 
 
 - Inquiry forms (details pages and `/contact`) save the lead in the database first, then queue emails in an outbox. Emails are sent after the response, so a slow or failing mail provider never blocks a visitor.
 - In development, emails are written to `.dev-mail/` and listed at http://localhost:3000/dev/mail (newest first; the page returns 404 outside development).
-- `pnpm outbox:run` processes any queued emails that were not sent (for example after a failure). Safe to repeat.
+- A failed email is retried later, with a growing wait (up to 5 attempts). There is no scheduler yet: retries happen only when the next inquiry is processed or when someone runs `pnpm outbox:run`.
+- `pnpm outbox:run` processes any queued emails that are due. Safe to repeat: an email that was already sent is not sent again, even if marking it done failed (it stays reserved for 5 minutes and its id is logged; each message carries its outbox event id, so the dev file provider overwrites rather than duplicates).
 - Production email is not enabled yet: it waits on decision D3 (email provider). Until then `EMAIL_PROVIDER` defaults to `none` in production and nothing is sent.
 
 | Variable | Purpose |

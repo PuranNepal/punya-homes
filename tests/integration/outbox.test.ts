@@ -121,3 +121,67 @@ describe("processOutbox", () => {
     expect(await db.outboxEvent.count({ where: { status: "DONE" } })).toBe(3);
   });
 });
+
+/** A db whose outboxEvent.update throws for the DONE write, `times` times. */
+function failingDoneWrites(times: number) {
+  let remaining = times;
+  return new Proxy(db, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (prop !== "outboxEvent") return value;
+      return new Proxy(value as object, {
+        get(t, p, r) {
+          const fn = Reflect.get(t, p, r);
+          if (p !== "update") return fn;
+          return (args: { data: { status?: string } }) => {
+            if (args.data.status === "DONE" && remaining > 0) {
+              remaining--;
+              return Promise.reject(new Error("connection lost"));
+            }
+            return (fn as (a: unknown) => Promise<unknown>).call(t, args);
+          };
+        },
+      });
+    },
+  }) as typeof db;
+}
+
+describe("a failed DONE write after a successful send", () => {
+  test("one failed DONE write: sent once, DONE on the short retry, never rescheduled", async () => {
+    await seedInquiry();
+    await db.outboxEvent.deleteMany({ where: { type: { not: "email.agent_notification" } } });
+    const { provider, sent } = fakeEmail();
+    const r = await processOutbox({ db: failingDoneWrites(1), email: provider, agentEmail: "agent@example.com", ...base });
+    expect(sent).toHaveLength(1);
+    expect(r).toEqual({ done: 1, retried: 0, failed: 0 });
+    const ev = await db.outboxEvent.findFirstOrThrow();
+    expect(ev.status).toBe("DONE");
+    expect(ev.attempts).toBe(1);
+    expect(ev.lastError).toBeNull();
+  });
+
+  test("DONE write keeps failing: sent once, lease left in place, no retry or backoff", async () => {
+    await seedInquiry();
+    await db.outboxEvent.deleteMany({ where: { type: { not: "email.agent_notification" } } });
+    const { provider, sent } = fakeEmail();
+    const now = new Date();
+    const r = await processOutbox({ db: failingDoneWrites(99), email: provider, agentEmail: "agent@example.com", now, ...base });
+    expect(sent).toHaveLength(1);
+    expect(r).toEqual({ done: 0, retried: 0, failed: 0 });
+    const ev = await db.outboxEvent.findFirstOrThrow();
+    expect(ev.status).toBe("PENDING");
+    expect(ev.lastError).toBeNull();
+    expect(ev.nextAttemptAt.getTime()).toBe(now.getTime() + 5 * 60_000);
+    // A run inside the lease does not send it again.
+    await processOutbox({ db, email: provider, agentEmail: "agent@example.com", now: new Date(now.getTime() + 60_000), ...base });
+    expect(sent).toHaveLength(1);
+  });
+
+  test("each send carries the outbox event id as its idempotency key", async () => {
+    await seedInquiry();
+    const { provider, sent } = fakeEmail();
+    await processOutbox({ db, email: provider, agentEmail: "agent@example.com", ...base });
+    const ids = (await db.outboxEvent.findMany({ where: { type: { startsWith: "email." } } })).map((e) => e.id).sort();
+    expect(sent.map((m) => m.idempotencyKey).sort()).toEqual(ids);
+  });
+});
