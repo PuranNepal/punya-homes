@@ -1,13 +1,25 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { FormTabs, type FormTab } from "@/components/inquiry/FormTabs";
+import { ContactPanel } from "@/components/listing-detail/ContactPanel";
 import { DetailSections } from "@/components/listing-detail/DetailSections";
 import { FactsGrid } from "@/components/listing-detail/FactsGrid";
 import { ListingGallery } from "@/components/listing-detail/ListingGallery";
+import { MobileContactBar } from "@/components/listing-detail/MobileContactBar";
 import { SimilarHomes } from "@/components/listing-detail/SimilarHomes";
 import { Badge } from "@/components/ui/Badge";
 import { Container } from "@/components/ui/Container";
 import { decodeListingId, formatPrice, formatStatus, listingPath, listingSlug } from "@/domain/format";
+import { getEnv } from "@/server/config/env";
 import { getListingService } from "@/server/listings/listing-service";
+import { getSigningSecret, issueFormToken } from "@/server/security/form-token";
+import { getSiteSettings } from "@/server/settings/site-settings";
+
+const TABS: FormTab[] = [
+  { id: "showing", label: "Schedule a Showing", kind: "showing" },
+  { id: "question", label: "Ask a Question", kind: "question" },
+  { id: "message", label: "Send a Message", kind: "property_info" },
+];
 
 export async function generateMetadata({ params }: PageProps<"/homes/[id]/[slug]">): Promise<Metadata> {
   const listing = await getListingService().getById(decodeListingId((await params).id));
@@ -16,16 +28,25 @@ export async function generateMetadata({ params }: PageProps<"/homes/[id]/[slug]
   return { title: `${line1}, ${listing.address.city}, TN | Punya Homes` };
 }
 
-export default async function ListingPage({ params }: PageProps<"/homes/[id]/[slug]">) {
+export default async function ListingPage({ params, searchParams }: PageProps<"/homes/[id]/[slug]">) {
   const { id, slug } = await params;
+  const { inquiry } = await searchParams;
   const listing = await getListingService().getById(decodeListingId(id));
   if (!listing) notFound();
   if (slug !== listingSlug(listing)) redirect(listingPath(listing));
 
   const { address } = listing;
+  const settings = await getSiteSettings();
+  const active = TABS.find((t) => t.id === inquiry)?.id ?? "showing";
+  const token = issueFormToken(getSigningSecret(getEnv()), new Date());
+  const formListing = {
+    id: listing.ref.listingId,
+    address: address.displayAddress ? `${address.line1}, ${address.city}, ${address.state}` : null,
+    mlsId: listing.mlsId,
+  };
 
   return (
-    <Container className="py-8">
+    <Container className="py-8 pb-28 lg:pb-8">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <ListingGallery media={listing.media} title={address.displayAddress ? address.line1 : "Home"} />
@@ -46,12 +67,27 @@ export default async function ListingPage({ params }: PageProps<"/homes/[id]/[sl
           </div>
           <FactsGrid listing={listing} />
           <DetailSections listing={listing} />
+          <section id="contact-punya" aria-labelledby="contact-punya-heading" className="scroll-mt-24">
+            <h2 id="contact-punya-heading" className="mb-4 text-2xl font-semibold">
+              Contact Punya
+            </h2>
+            <FormTabs
+              tabs={TABS}
+              active={active}
+              param="inquiry"
+              anchor="contact-punya"
+              listing={formListing}
+              token={token}
+              settings={settings}
+            />
+          </section>
         </div>
         <aside aria-label="Contact" className="lg:sticky lg:top-24 lg:self-start">
-          {/* Contact panel slot (Task 9 fills this). */}
+          <ContactPanel settings={settings} />
         </aside>
       </div>
       <SimilarHomes listings={await getListingService().getSimilar(listing)} />
+      <MobileContactBar settings={settings} />
     </Container>
   );
 }

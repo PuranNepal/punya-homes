@@ -16,7 +16,12 @@ const notFound = vi.fn(() => {
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => redirect(path),
   notFound: () => notFound(),
+  useRouter: () => ({ replace: vi.fn() }),
+  usePathname: () => "/homes/x/y",
 }));
+vi.mock("@/app/inquiry/actions", () => ({ submitInquiry: vi.fn() }));
+vi.mock("@/server/security/form-token", () => ({ getSigningSecret: () => "s", issueFormToken: () => "tok" }));
+vi.mock("@/server/config/env", () => ({ getEnv: () => ({ APP_MODE: "development" }) }));
 vi.mock("@/server/listings/listing-service", () => ({
   getListingService: () => ({
     getById: async (id: string) => all.find((l) => l.ref.listingId === id) ?? null,
@@ -30,7 +35,7 @@ import ListingNotFound from "@/app/homes/[id]/[slug]/not-found";
 
 const idProps = (id: string) => ({ params: Promise.resolve({ id }) }) as PageProps<"/homes/[id]">;
 const slugProps = (id: string, slug: string) =>
-  ({ params: Promise.resolve({ id, slug }) }) as PageProps<"/homes/[id]/[slug]">;
+  ({ params: Promise.resolve({ id, slug }), searchParams: Promise.resolve({}) }) as PageProps<"/homes/[id]/[slug]">;
 
 beforeEach(() => {
   redirect.mockClear();
