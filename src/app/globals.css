@@ -29,6 +29,13 @@
     font-family: var(--font-sans);
   }
 
+  /* Keep the footer clear of the fixed mobile contact bar (details pages). */
+  @media (max-width: 63.999rem) {
+    body:has([data-mobile-contact-bar]) footer {
+      padding-bottom: 5rem;
+    }
+  }
+
   h1,
   h2,
   h3 {

@@ -46,6 +46,7 @@ describe("MobileContactBar", () => {
   test("shows Call only when a phone is set", () => {
     const { rerender } = render(<MobileContactBar settings={{ agentPhone: null }} />);
     expect(screen.getByRole("link", { name: "Message" })).toBeInTheDocument();
+    expect(document.querySelector("[data-mobile-contact-bar]")).not.toBeNull();
     expect(screen.queryByRole("link", { name: "Call" })).toBeNull();
     rerender(<MobileContactBar settings={{ agentPhone: "615-555-0100" }} />);
     expect(screen.getByRole("link", { name: "Call" })).toHaveAttribute("href", "tel:6155550100");

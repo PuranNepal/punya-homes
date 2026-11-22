@@ -46,7 +46,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
   };
 
   return (
-    <Container className="py-8 pb-28 lg:pb-8">
+    <Container className="py-8">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <ListingGallery media={listing.media} title={address.displayAddress ? address.line1 : "Home"} />

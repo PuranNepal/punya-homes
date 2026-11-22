@@ -7,6 +7,7 @@ type Props = { settings: Pick<SiteSettings, "agentPhone"> };
 export function MobileContactBar({ settings }: Props) {
   return (
     <div
+      data-mobile-contact-bar=""
       aria-label="Contact Punya"
       role="region"
       className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-border bg-white p-3 lg:hidden"
