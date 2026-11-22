@@ -1,0 +1,157 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { issueFormToken } from "@/server/security/form-token";
+
+const SECRET = "test-signing-secret-that-is-at-least-32-chars";
+vi.stubEnv("TOKEN_SIGNING_SECRET", SECRET);
+
+const recordInquiry = vi.fn();
+const getById = vi.fn();
+const runOutboxNow = vi.fn(async () => ({}));
+let ip = "203.0.113.1";
+
+vi.mock("@/server/db/client", () => ({ getDb: () => ({}) }));
+vi.mock("@/server/leads/record-inquiry", () => ({ recordInquiry: (...a: unknown[]) => recordInquiry(...a) }));
+vi.mock("@/server/listings/listing-service", () => ({ getListingService: () => ({ getById: (id: string) => getById(id) }) }));
+vi.mock("@/server/leads/outbox", () => ({ runOutboxNow: () => runOutboxNow() }));
+vi.mock("next/server", () => ({ after: (fn: () => unknown) => void fn() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": ip }) }));
+
+import { submitInquiry, type InquiryFormState } from "@/app/inquiry/actions";
+
+const idle: InquiryFormState = { status: "idle", token: "x" };
+const NOW = new Date("2026-11-21T15:00:00Z");
+
+function token(ageMs = 10_000) {
+  return issueFormToken(SECRET, new Date(NOW.getTime() - ageMs));
+}
+function form(fields: Record<string, string>) {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+  return fd;
+}
+const contact = (extra: Record<string, string> = {}) => ({
+  kind: "contact",
+  name: "Test Buyer",
+  email: "buyer@example.com",
+  message: "Hello there",
+  token: token(),
+  ...extra,
+});
+const showing = (extra: Record<string, string> = {}) => ({
+  kind: "showing",
+  name: "Test Buyer",
+  email: "buyer@example.com",
+  listingId: "demo-1",
+  preferredDate: "2026-11-25",
+  preferredTime: "morning",
+  token: token(),
+  ...extra,
+});
+
+let n = 0;
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  vi.clearAllMocks();
+  recordInquiry.mockResolvedValue({ inquiryId: "i1", leadId: "l1", duplicate: false });
+  getById.mockResolvedValue(null);
+  ip = `203.0.113.${++n + 1}`;
+});
+
+describe("submitInquiry", () => {
+  test("honeypot gives fake success and stores nothing", async () => {
+    const r = await submitInquiry(idle, form(contact({ website: "http://spam" })));
+    expect(r.status).toBe("success");
+    expect(recordInquiry).not.toHaveBeenCalled();
+  });
+
+  test("too-fast token gives fake success and stores nothing", async () => {
+    const r = await submitInquiry(idle, form(contact({ token: token(1000) })));
+    expect(r.status).toBe("success");
+    expect(recordInquiry).not.toHaveBeenCalled();
+    expect(runOutboxNow).not.toHaveBeenCalled();
+  });
+
+  test("expired token returns a form error", async () => {
+    const r = await submitInquiry(idle, form(contact({ token: token(25 * 3600_000) })));
+    expect(r.status).toBe("error");
+    if (r.status === "error") expect(r.errors.form).toBe("This form has expired. Please submit it again.");
+    expect(recordInquiry).not.toHaveBeenCalled();
+  });
+
+  test("6th submission from the same IP is rate limited, values kept", async () => {
+    let last!: InquiryFormState;
+    for (let i = 0; i < 6; i++) last = await submitInquiry(idle, form(contact({ email: `b${i}@example.com`, token: token() })));
+    expect(last.status).toBe("error");
+    if (last.status === "error") {
+      expect(last.errors.form).toBe("Too many requests. Please wait a few minutes and try again.");
+      expect(last.values.name).toBe("Test Buyer");
+    }
+    expect(recordInquiry).toHaveBeenCalledTimes(5);
+  });
+
+  test("validation errors are returned with typed values, never token or honeypot", async () => {
+    const r = await submitInquiry(idle, form(contact({ name: "", website: "" })));
+    expect(r.status).toBe("error");
+    if (r.status === "error") {
+      expect(r.errors.name).toBeTruthy();
+      expect(r.values.email).toBe("buyer@example.com");
+      expect(r.values).not.toHaveProperty("token");
+      expect(r.values).not.toHaveProperty("website");
+    }
+  });
+
+  test("showing uses the server snapshot, not posted price", async () => {
+    getById.mockResolvedValue({
+      ref: { providerKey: "mock", listingId: "demo-1" },
+      mlsId: "MLS1",
+      price: 450000,
+      address: { line1: "1 Main St", city: "Franklin", postalCode: "37064", displayAddress: true },
+    });
+    const r = await submitInquiry(idle, form(showing({ price: "1" })));
+    expect(r.status).toBe("success");
+    const input = recordInquiry.mock.calls[0]![1];
+    expect(input.listing).toEqual({
+      providerKey: "mock",
+      listingId: "demo-1",
+      found: true,
+      snapshot: { mlsId: "MLS1", line1: "1 Main St", city: "Franklin", postalCode: "37064", price: 450000 },
+    });
+    expect(input.submissionToken).toBeTruthy();
+  });
+
+  test("withheld address yields null line1", async () => {
+    getById.mockResolvedValue({
+      ref: { providerKey: "mock", listingId: "demo-1" },
+      mlsId: "MLS1",
+      price: 450000,
+      address: { line1: "1 Main St", city: "Franklin", postalCode: "37064", displayAddress: false },
+    });
+    await submitInquiry(idle, form(showing()));
+    expect(recordInquiry.mock.calls[0]![1].listing.snapshot.line1).toBeNull();
+  });
+
+  test("unknown listing is still recorded with found false", async () => {
+    const r = await submitInquiry(idle, form(showing({ listingId: "nope" })));
+    expect(r.status).toBe("success");
+    expect(recordInquiry.mock.calls[0]![1].listing).toMatchObject({ listingId: "nope", found: false, snapshot: null });
+  });
+
+  test("recordInquiry throwing returns a form error without throwing", async () => {
+    recordInquiry.mockRejectedValue(new Error("db down"));
+    const r = await submitInquiry(idle, form(contact()));
+    expect(r.status).toBe("error");
+    if (r.status === "error") {
+      expect(r.errors.form).toBe("We couldn't send your message. Please try again in a moment.");
+      expect(r.values.name).toBe("Test Buyer");
+    }
+  });
+
+  test("success returns a new token and the kind", async () => {
+    const submitted = token();
+    const r = await submitInquiry(idle, form(contact({ token: submitted })));
+    expect(r).toMatchObject({ status: "success", kind: "contact" });
+    expect(r.token).not.toBe(submitted);
+    expect(runOutboxNow).toHaveBeenCalled();
+  });
+});
