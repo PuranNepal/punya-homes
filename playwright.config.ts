@@ -16,5 +16,7 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 120_000,
+    // Inquiry e2e checks the agent notification in /dev/mail. A server that is already running keeps its own env.
+    env: { AGENT_NOTIFICATION_EMAIL: "agent@example.test" },
   },
 });

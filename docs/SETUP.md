@@ -32,6 +32,20 @@ If `pnpm db:up` prints different ports than the defaults, copy the **TCP** URLs 
 | `pnpm db:seed` | Insert or refresh the demo listings (safe to repeat) |
 | `pnpm db:reset` | Wipe the database, re-apply migrations, and re-seed |
 
+## Inquiries and email
+
+- Inquiry forms (details pages and `/contact`) save the lead in the database first, then queue emails in an outbox. Emails are sent after the response, so a slow or failing mail provider never blocks a visitor.
+- In development, emails are written to `.dev-mail/` and listed at http://localhost:3000/dev/mail (newest first; the page returns 404 outside development).
+- `pnpm outbox:run` processes any queued emails that were not sent (for example after a failure). Safe to repeat.
+- Production email is not enabled yet: it waits on decision D3 (email provider). Until then `EMAIL_PROVIDER` defaults to `none` in production and nothing is sent.
+
+| Variable | Purpose |
+|---|---|
+| `TOKEN_SIGNING_SECRET` | Signs form tokens and keys IP hashes. Required in production (min 32 chars); development uses a built-in fallback. |
+| `EMAIL_PROVIDER` | `file` (development default; writes `.dev-mail/`) or `none` (production default). |
+| `EMAIL_FROM` | From address on outgoing mail. |
+| `AGENT_NOTIFICATION_EMAIL` | Where new-inquiry notifications go. Unset = no agent notification is sent. The e2e tests set it to a `.test` address. |
+
 ## What the banners mean
 
 | Banner | Meaning |
