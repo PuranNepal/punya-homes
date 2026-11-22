@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
-import { issueFormToken } from "@/server/security/form-token";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { issueFormToken, verifyFormToken } from "@/server/security/form-token";
 
 const SECRET = "test-signing-secret-that-is-at-least-32-chars";
 vi.stubEnv("TOKEN_SIGNING_SECRET", SECRET);
@@ -7,17 +7,18 @@ vi.stubEnv("TOKEN_SIGNING_SECRET", SECRET);
 const recordInquiry = vi.fn();
 const getById = vi.fn();
 const runOutboxNow = vi.fn(async () => ({}));
-let ip = "203.0.113.1";
+let ip: string | null = "203.0.113.1";
 
 vi.mock("@/server/db/client", () => ({ getDb: () => ({}) }));
 vi.mock("@/server/leads/record-inquiry", () => ({ recordInquiry: (...a: unknown[]) => recordInquiry(...a) }));
 vi.mock("@/server/listings/listing-service", () => ({ getListingService: () => ({ getById: (id: string) => getById(id) }) }));
 vi.mock("@/server/leads/outbox", () => ({ runOutboxNow: () => runOutboxNow() }));
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void fn() }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": ip }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(ip ? { "x-forwarded-for": ip } : {}) }));
 
 import { submitInquiry, type InquiryFormState } from "@/app/inquiry/actions";
 
+let emailN = 0;
 const idle: InquiryFormState = { status: "idle", token: "x" };
 const NOW = new Date("2026-11-21T15:00:00Z");
 
@@ -32,7 +33,7 @@ function form(fields: Record<string, string>) {
 const contact = (extra: Record<string, string> = {}) => ({
   kind: "contact",
   name: "Test Buyer",
-  email: "buyer@example.com",
+  email: `buyer${++emailN}@example.com`,
   message: "Hello there",
   token: token(),
   ...extra,
@@ -40,7 +41,7 @@ const contact = (extra: Record<string, string> = {}) => ({
 const showing = (extra: Record<string, string> = {}) => ({
   kind: "showing",
   name: "Test Buyer",
-  email: "buyer@example.com",
+  email: `buyer${++emailN}@example.com`,
   listingId: "demo-1",
   preferredDate: "2026-11-25",
   preferredTime: "morning",
@@ -56,6 +57,57 @@ beforeEach(() => {
   recordInquiry.mockResolvedValue({ inquiryId: "i1", leadId: "l1", duplicate: false });
   getById.mockResolvedValue(null);
   ip = `203.0.113.${++n + 1}`;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("retries and rate limiting", () => {
+  test("validation error keeps the token, so an immediate fixed resubmit is stored", async () => {
+    const t = token();
+    const bad = await submitInquiry(idle, form(contact({ token: t, name: "" })));
+    expect(bad.status).toBe("error");
+    expect(bad.token).toBe(t);
+    const again = await submitInquiry(bad, form(contact({ token: bad.token })));
+    expect(again.status).toBe("success");
+    expect(recordInquiry).toHaveBeenCalledTimes(1);
+  });
+
+  test("a failed write keeps the token; the retry reuses the same submissionToken", async () => {
+    recordInquiry.mockRejectedValueOnce(new Error("db down"));
+    const fields = contact();
+    const failed = await submitInquiry(idle, form(fields));
+    expect(failed.status).toBe("error");
+    const retry = await submitInquiry(failed, form({ ...fields, token: failed.token }));
+    expect(retry.status).toBe("success");
+    expect(recordInquiry).toHaveBeenCalledTimes(2);
+    expect(recordInquiry.mock.calls[1]![1].submissionToken).toBe(recordInquiry.mock.calls[0]![1].submissionToken);
+  });
+
+  test("an expired token is replaced by one that is usable immediately", async () => {
+    const r = await submitInquiry(idle, form(contact({ token: token(25 * 3600_000) })));
+    expect(r.status).toBe("error");
+    expect(verifyFormToken(r.token, SECRET, new Date())).toMatchObject({ ok: true });
+  });
+
+  test("no IP headers: valid submissions are not capped by a shared IP bucket", async () => {
+    ip = null;
+    for (let i = 0; i < 7; i++) {
+      const r = await submitInquiry(idle, form(contact({ token: token() })));
+      expect(r.status).toBe("success");
+    }
+    expect(recordInquiry).toHaveBeenCalledTimes(7);
+  });
+
+  test("invalid submissions do not count toward the IP limit", async () => {
+    for (let i = 0; i < 6; i++) {
+      const r = await submitInquiry(idle, form(contact({ token: token(), name: "" })));
+      expect(r.status === "error" && r.errors.form).toBeFalsy();
+    }
+    const ok = await submitInquiry(idle, form(contact({ token: token() })));
+    expect(ok.status).toBe("success");
+  });
 });
 
 describe("submitInquiry", () => {
@@ -95,7 +147,7 @@ describe("submitInquiry", () => {
     expect(r.status).toBe("error");
     if (r.status === "error") {
       expect(r.errors.name).toBeTruthy();
-      expect(r.values.email).toBe("buyer@example.com");
+      expect(r.values.email).toMatch(/^buyer\d+@example\.com$/);
       expect(r.values).not.toHaveProperty("token");
       expect(r.values).not.toHaveProperty("website");
     }

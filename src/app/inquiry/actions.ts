@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { normalizeEmail, validateInquiry, type FieldErrors, type InquiryKind } from "@/domain/inquiry";
+import { validateInquiry, type FieldErrors, type InquiryKind } from "@/domain/inquiry";
 import { getEnv } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
 import { runOutboxNow } from "@/server/leads/outbox";
@@ -19,6 +19,9 @@ export type InquiryFormState =
 
 const ipLimiter = createMemoryRateLimiter({ limit: 5, windowMs: 10 * 60 * 1000 });
 const emailLimiter = createMemoryRateLimiter({ limit: 10, windowMs: 24 * 60 * 60 * 1000 });
+
+// Must exceed the form token minimum age (3 s).
+const RETRY_BACKDATE_MS = 10_000;
 
 const KINDS: readonly InquiryKind[] = ["contact", "property_info", "question", "showing", "consultation"];
 
@@ -41,33 +44,38 @@ export async function submitInquiry(_prev: InquiryFormState, formData: FormData)
   }
   const rawKind = text(formData, "kind");
   const kind = KINDS.find((k) => k === rawKind) ?? "contact";
-  const fail = (errors: FieldErrors): InquiryFormState => ({ status: "error", token: newToken(), errors, values });
+  // Nothing is stored on an error, so the verified token (and its nonce) stays valid for the retry.
+  const fail = (errors: FieldErrors, token: string): InquiryFormState => ({ status: "error", token, errors, values });
   const fakeSuccess = (): InquiryFormState => ({ status: "success", token: newToken(), kind });
 
   // 2. Honeypot.
   if (text(formData, "website").trim() !== "") return fakeSuccess();
 
   // 3. Token.
-  const check = verifyFormToken(text(formData, "token"), secret, now);
+  const submittedToken = text(formData, "token");
+  const check = verifyFormToken(submittedToken, secret, now);
   if (!check.ok) {
     if (check.reason === "too_fast") return fakeSuccess();
-    return fail({ form: "This form has expired. Please submit it again." });
+    // Backdated past the minimum age so an immediate resubmit is not treated as "too fast".
+    const retryToken = issueFormToken(secret, new Date(now.getTime() - RETRY_BACKDATE_MS));
+    return fail({ form: "This form has expired. Please submit it again." }, retryToken);
   }
 
-  // 4. Rate limits.
+  // 4. Validate.
+  const validated = validateInquiry(values, now);
+  if (!validated.ok) return fail(validated.errors, submittedToken);
+  const inquiry = validated.value;
+
+  // 5. Rate limits: only valid submissions (ones that would be stored) count.
   const ipHash = hashIp(clientIp(await headers()), secret);
   const nowMs = now.getTime();
-  const emailRaw = text(formData, "email").trim();
-  const ipHit = ipLimiter.hit(`ip:${ipHash ?? "unknown"}`, nowMs);
-  const emailHit = emailRaw ? emailLimiter.hit(`email:${normalizeEmail(emailRaw)}`, nowMs) : { allowed: true };
+  const ipHit = ipHash ? ipLimiter.hit(`ip:${ipHash}`, nowMs) : { allowed: true };
+  const emailHit = inquiry.emailNormalized
+    ? emailLimiter.hit(`email:${inquiry.emailNormalized}`, nowMs)
+    : { allowed: true };
   if (!ipHit.allowed || !emailHit.allowed) {
-    return fail({ form: "Too many requests. Please wait a few minutes and try again." });
+    return fail({ form: "Too many requests. Please wait a few minutes and try again." }, submittedToken);
   }
-
-  // 5. Validate.
-  const validated = validateInquiry(values, now);
-  if (!validated.ok) return fail(validated.errors);
-  const inquiry = validated.value;
 
   try {
     // 6. Listing snapshot comes from the server lookup only.
@@ -94,7 +102,7 @@ export async function submitInquiry(_prev: InquiryFormState, formData: FormData)
     await recordInquiry(getDb(), { ...inquiry, submissionToken: check.nonce, ipHash, listing });
   } catch (err) {
     console.error("Inquiry submission failed", err instanceof Error ? err.name : "unknown error");
-    return fail({ form: "We couldn't send your message. Please try again in a moment." });
+    return fail({ form: "We couldn't send your message. Please try again in a moment." }, submittedToken);
   }
 
   // 8. Notifications run after the response; failures never reach the visitor.
