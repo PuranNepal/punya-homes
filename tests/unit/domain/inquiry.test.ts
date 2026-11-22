@@ -44,6 +44,11 @@ describe("todayInChicago", () => {
 });
 
 describe("validateInquiry", () => {
+  it("control characters in the name collapse to a single line", () => {
+    const r = validateInquiry({ ...base, name: "Jordan\r\nBcc: x@evil" }, NOW);
+    expect(r.ok && r.value.name).toBe("Jordan Bcc: x@evil");
+  });
+
   it("accepts a valid contact inquiry", () => {
     const r = validateInquiry(base, NOW);
     expect(r.ok).toBe(true);

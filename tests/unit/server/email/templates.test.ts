@@ -37,6 +37,12 @@ describe("email templates", () => {
     expect(m.text).toContain("could not be found");
   });
 
+  test("control characters in the name cannot break the subject header", () => {
+    const m = agentNotificationEmail({ ...data, leadName: "Jordan\r\nBcc: x@evil" }, SITE_DEFAULTS);
+    expect(m.subject).toBe("New showing request: Jordan Bcc: x@evil");
+    expect(m.subject).not.toMatch(/[\r\n]/);
+  });
+
   test("names are HTML-escaped", () => {
     const m = agentNotificationEmail({ ...data, leadName: "<script>" }, SITE_DEFAULTS);
     expect(m.html).toContain("&lt;script&gt;");

@@ -109,7 +109,8 @@ export function validateInquiry(
     return { ok: false, errors: { form: "Something went wrong. Please try again." } };
   }
 
-  const name = field(form, "name");
+  // Names end up in email headers: replace control characters (incl. CR/LF/tab) and collapse whitespace.
+  const name = field(form, "name").replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim();
   if (!name || Array.from(name).length > MAX_NAME) errors.name = "Please enter your name.";
 
   const emailRaw = field(form, "email");

@@ -38,6 +38,11 @@ const ASKED_ABOUT: Record<InquiryType, string> = {
 const SHOWING_SUCCESS = "Your showing request has been received. Punya will contact you to confirm availability.";
 const GENERIC_SUCCESS = "Thank you — your message has been sent. Punya will get back to you soon.";
 
+/** Makes a value safe for an email header: control characters (CR, LF, tab, NUL, DEL...) become spaces, whitespace collapses. */
+export function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n\t\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -116,7 +121,7 @@ export function agentNotificationEmail(d: InquiryEmailData, settings: SiteSettin
   rows.push(["Marketing consent", d.marketingConsent ? "Yes" : "No"], ["Received", chicagoTime(d.receivedAt)]);
   const warning = d.listingFound === false ? "The listing could not be found when this request was received." : null;
   const { text, html } = render(`New ${KIND_LABEL[d.kind]}`, [], rows, warning, settings);
-  return { subject: `New ${KIND_LABEL[d.kind]}: ${d.leadName}`, text, html, tag: "agent_notification" };
+  return { subject: sanitizeHeaderValue(`New ${KIND_LABEL[d.kind]}: ${d.leadName}`), text, html, tag: "agent_notification" };
 }
 
 export function visitorConfirmationEmail(d: InquiryEmailData, settings: SiteSettings): Built {
