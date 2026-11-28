@@ -16,15 +16,17 @@ export async function seedDemoListings(db: PrismaClient): Promise<number> {
     markets: MARKETS,
     referenceDate: DEMO_REFERENCE_DATE,
   });
-  await db.$transaction(
-    listings.map((l) =>
+  await db.$transaction([
+    // Listings added later with `pnpm demo:add-listing` are removed, so the demo data is the same every time.
+    db.demoListing.deleteMany({ where: { id: { notIn: listings.map((l) => l.ref.listingId) } } }),
+    ...listings.map((l) =>
       db.demoListing.upsert({
         where: { id: l.ref.listingId },
         create: { id: l.ref.listingId, mlsId: l.mlsId!, data: l },
         update: { mlsId: l.mlsId!, data: l },
       }),
     ),
-  );
+  ]);
   return listings.length;
 }
 

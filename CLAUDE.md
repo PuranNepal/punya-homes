@@ -49,6 +49,8 @@ Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL 
 ```bash
 pnpm db:up        # local Postgres (prisma dev; no Docker) — then db:migrate, db:seed
 pnpm outbox:run   # process queued emails; dev emails are viewable at /dev/mail
+pnpm alerts:run   # check saved searches once, queue and send due alerts (no scheduler yet)
+pnpm demo:add-listing [--city franklin]   # dev only: add one new fictional listing to trigger an alert
 pnpm dev          # local site at http://localhost:3000 (private, demo data)
 pnpm test         # Vitest unit/component tests
 pnpm test:db      # integration tests against the local database

@@ -31,7 +31,7 @@ The local database breaks (Postgres error `08P01`, "Connection terminated") when
 |---|---|
 | `pnpm db:up` / `pnpm db:down` | Start / stop the local Postgres server |
 | `pnpm db:migrate` | Apply schema changes (creates a migration in development) |
-| `pnpm db:seed` | Insert or refresh the demo listings (safe to repeat) |
+| `pnpm db:seed` | Insert or refresh the demo listings and remove any added with `demo:add-listing` (safe to repeat) |
 | `pnpm db:reset` | Wipe the database, re-apply migrations, and re-seed |
 
 ## Inquiries and email
