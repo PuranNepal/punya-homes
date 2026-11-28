@@ -132,3 +132,57 @@ model OutboxEvent {
 
   @@index([status, nextAttemptAt])
 }
+
+enum AlertFrequency {
+  INSTANT
+  DAILY
+  WEEKLY
+}
+
+/// Someone who saved a search. No password or account: links in emails carry signed tokens.
+model AlertSubscriber {
+  id              String        @id @default(cuid())
+  emailNormalized String        @unique
+  email           String
+  name            String
+  leadId          String?
+  /// Bump to revoke every manage/unsubscribe link already sent.
+  tokenVersion    Int           @default(1)
+  /// "Unsubscribe from all alerts" or a deletion request.
+  unsubscribedAt  DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  searches        SavedSearch[]
+}
+
+/// A saved search. Sends nothing until confirmedAt is set by the visitor's own click.
+model SavedSearch {
+  id             String          @id @default(cuid())
+  subscriberId   String
+  subscriber     AlertSubscriber @relation(fields: [subscriberId], references: [id])
+  /// At most 80 characters.
+  name           String
+  /// Canonical query string (toQueryString), never raw user input.
+  query          String
+  frequency      AlertFrequency
+  confirmedAt    DateTime?
+  pausedAt       DateTime?
+  deletedAt      DateTime?
+  lastRunAt      DateTime?
+  /// Listing ids already alerted or in the baseline taken at confirmation.
+  seenListingIds Json            @default("[]")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([subscriberId])
+}
+
+/// "Delete my information" requests, completed by an administrator (Phase 6).
+model DataDeletionRequest {
+  id           String    @id @default(cuid())
+  subscriberId String?
+  leadId       String?
+  source       String
+  requestedAt  DateTime  @default(now())
+  completedAt  DateTime?
+}

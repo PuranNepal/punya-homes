@@ -45,6 +45,7 @@ const schema = z.object({
   DATABASE_POOL_MAX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).optional()),
   // Set by Next.js itself: "development" under `next dev`, "production" under `next start`.
   NODE_ENV: z.preprocess(emptyToUndefined, z.string().optional()),
+  SITE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
 });
 
 export type AppEnv = {
@@ -81,6 +82,8 @@ export type AppEnv = {
    * so a hosted demo (APP_MODE=development on `next start`) never gets them.
    */
   NODE_ENV: string | undefined;
+  /** Public base URL for absolute links in emails. Required on a production server; development falls back to http://localhost:3000. */
+  SITE_URL: string | undefined;
 };
 
 /** True only on the local dev server (`next dev`) in development mode. */
@@ -124,6 +127,7 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     AGENT_NOTIFICATION_EMAIL: d.AGENT_NOTIFICATION_EMAIL,
     DATABASE_POOL_MAX: d.DATABASE_POOL_MAX ?? (d.APP_MODE === "development" ? 1 : undefined),
     NODE_ENV: d.NODE_ENV,
+    SITE_URL: d.SITE_URL,
   };
 }
 

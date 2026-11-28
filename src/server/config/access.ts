@@ -45,6 +45,11 @@ export function assertStartupConfig(env: AppEnv): void {
       "A production server (NODE_ENV=production) requires TOKEN_SIGNING_SECRET (at least 32 characters), even with APP_MODE=development.",
     );
   }
+  if (env.NODE_ENV === "production" && !env.SITE_URL) {
+    throw new StartupConfigError(
+      "A production server (NODE_ENV=production) requires SITE_URL (the public address used for links in emails).",
+    );
+  }
   if (env.PROPERTY_DATA_PROVIDER !== "authorized_idx") return;
   if (!env.IDX_AUTHORIZATION_CONFIRMED) {
     throw new StartupConfigError(

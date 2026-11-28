@@ -48,6 +48,12 @@ describe("resolveAccess", () => {
 });
 
 describe("assertStartupConfig", () => {
+  test("a production server needs SITE_URL for links in emails", () => {
+    const prodServer: AppEnv = { ...defaults, NODE_ENV: "production", TOKEN_SIGNING_SECRET: "s".repeat(32) };
+    expect(() => assertStartupConfig(prodServer)).toThrow(/SITE_URL/);
+    expect(() => assertStartupConfig({ ...prodServer, SITE_URL: "https://demo.example.app" })).not.toThrow();
+  });
+
   test("authorized_idx is refused while the adapter is unimplemented", () => {
     expect(() => assertStartupConfig(publicEnv)).toThrow(/not implemented/);
   });
@@ -69,7 +75,7 @@ describe("assertStartupConfig", () => {
       assertStartupConfig({ ...defaults, APP_MODE: "development", NODE_ENV: "production", TOKEN_SIGNING_SECRET: undefined }),
     ).toThrow(/TOKEN_SIGNING_SECRET/);
     expect(() =>
-      assertStartupConfig({ ...defaults, NODE_ENV: "production", TOKEN_SIGNING_SECRET: "s".repeat(32) }),
+      assertStartupConfig({ ...defaults, NODE_ENV: "production", TOKEN_SIGNING_SECRET: "s".repeat(32), SITE_URL: "https://demo.example.app" }),
     ).not.toThrow();
   });
 

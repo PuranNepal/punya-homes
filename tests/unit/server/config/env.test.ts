@@ -32,7 +32,13 @@ describe("parseEnv", () => {
       AGENT_NOTIFICATION_EMAIL: undefined,
       DATABASE_POOL_MAX: 1,
       NODE_ENV: undefined,
+      SITE_URL: undefined,
     });
+  });
+
+  test("SITE_URL must be a URL", () => {
+    expect(issuesOf({ SITE_URL: "not a url" }).join(" ")).toContain("SITE_URL");
+    expect(parseEnv({ SITE_URL: "https://demo.example.app" }).SITE_URL).toBe("https://demo.example.app");
   });
 
   test("EMAIL_PROVIDER defaults to file only on the dev server (next dev) in development mode", () => {
