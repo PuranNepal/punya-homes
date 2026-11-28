@@ -10,6 +10,8 @@ export type EmailMessage = {
   tag: string;
   /** Stable per logical message (the outbox event id). A provider uses it so a resend never duplicates. */
   idempotencyKey?: string;
+  /** Extra headers, e.g. List-Unsubscribe. Values must already be header-safe. */
+  headers?: Record<string, string>;
 };
 
 export interface EmailProvider {

@@ -192,3 +192,22 @@ export function generateDemoListings(opts: {
     return listing;
   });
 }
+
+/**
+ * One extra fictional listing, `DEMO-{number}`, listed on `today` (dev tool: lets a saved search see
+ * a new match). Built with the same generator rules, from a seed derived from the number.
+ */
+export function generateAddedDemoListing(opts: { number: number; market: Market; today: string }): Listing {
+  const [base] = generateDemoListings({ seed: 7919 * opts.number + 1, count: 1, markets: [opts.market], referenceDate: opts.today });
+  const mlsId = `DEMO-${String(opts.number).padStart(4, "0")}`;
+  const listingId = mlsId.toLowerCase();
+  return {
+    ...base!,
+    ref: { providerKey: "mock", listingId },
+    mlsId,
+    status: "active",
+    daysOnMarket: 0,
+    media: base!.media.map((m) => ({ ...m, url: `/demo-images/${listingId}-${m.order}.svg` })),
+    timestamps: { listedAt: opts.today, modifiedAt: opts.today, retrievedAt: `${opts.today}T00:00:00.000Z` },
+  };
+}

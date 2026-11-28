@@ -22,6 +22,18 @@ export default async function DevMailMessagePage({ params }: { params: Promise<{
       <p className="text-sm">
         To {mail.to} · {new Date(mail.sentAt).toLocaleString("en-US", { timeZone: "America/Chicago" })}
       </p>
+      {mail.headers && Object.keys(mail.headers).length > 0 && (
+        <>
+          <h2 className="mt-6 font-semibold">Headers</h2>
+          <dl className="mt-2 text-sm">
+            {Object.entries(mail.headers).map(([k, v]) => (
+              <div key={k} className="break-all">
+                <dt className="inline font-medium">{k}:</dt> <dd className="inline">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
       <h2 className="mt-6 font-semibold">HTML</h2>
       <iframe sandbox="" srcDoc={mail.html} title="Email HTML preview" className="mt-2 h-96 w-full border" />
       <h2 className="mt-6 font-semibold">Text</h2>

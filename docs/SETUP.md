@@ -61,8 +61,22 @@ A password-protected family demo on a hosting service runs a production server (
 | `SITE_ACCESS_PASSWORD` | a password (min 8 chars) |
 | `TOKEN_SIGNING_SECRET` | a random secret, 32+ chars (the server will not start without it) |
 | `EMAIL_PROVIDER` | `none`, until an email provider is chosen (decision D3) |
+| `SITE_URL` | the demo's public address, e.g. `https://your-demo.example.app` (required: links in emails are built from it) |
 
 On such a server `/dev/mail` is a 404 and the file email provider is off by default.
+
+## Saved homes and home alerts
+
+- Saved homes (heart buttons, `/saved`) live in the visitor's browser only. Nothing is stored on the server until they press "Send to Punya".
+- "Save this search" on `/search` saves the search and emails a confirmation link. Nothing is sent until the visitor opens it and clicks **Confirm alerts**. Opening any alert link (confirm, manage, unsubscribe) never changes anything by itself; only the buttons do.
+- Alert emails carry a manage link, an unsubscribe link, and `List-Unsubscribe` / `List-Unsubscribe-Post` headers for one-click unsubscribe (RFC 8058). `/dev/mail/{id}` shows the headers.
+- `/alerts/manage` emails a manage link to an address that has saved searches, and always shows the same message, so it reveals nothing about who has signed up.
+- "Delete my information" records a request in `DataDeletionRequest` for Punya's team to complete, stops every alert at once, and invalidates all links already sent.
+- `pnpm alerts:run` checks every due saved search once (instant: every run; daily: 24 h; weekly: 7 days), queues an email for each one with new homes, then processes the outbox. Safe to repeat: a search that was just checked is not due again, and a home is never sent twice for the same search.
+- `pnpm demo:add-listing [--city franklin]` adds one new fictional `DEMO-####` listing, listed today, so a saved search has a new match. Development mode only. To try the whole flow: save a search, confirm it from `/dev/mail`, run `pnpm demo:add-listing`, wait 30 seconds (the demo data cache), then `pnpm alerts:run`.
+- **Scheduling is not set up.** Running `alerts:run` on a timer depends on where the site is hosted (decision D1). Until then it runs only by hand.
+- **Alert emails are off in production** until an email provider is chosen (decision D3): with `EMAIL_PROVIDER=none` nothing is sent.
+- `SITE_URL` sets the address used in email links (default `http://localhost:3000`). A production server will not start without it.
 
 ## What the banners mean
 

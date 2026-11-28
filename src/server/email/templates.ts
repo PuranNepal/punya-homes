@@ -2,6 +2,7 @@ import type { InquiryType } from "@/generated/prisma/client";
 import type { SiteSettings } from "@/config/site-defaults";
 import type { ListingSnapshot, SavedListingEntry } from "@/server/leads/record-inquiry";
 import type { EmailMessage } from "./email-provider";
+import type { AlertHome } from "@/server/alerts/run-alerts";
 
 export type InquiryEmailData = {
   kind: InquiryType;
@@ -222,4 +223,46 @@ export function manageLinkEmail(d: ManageLinkData, settings: SiteSettings): Buil
     ["If you didn't ask for this, you can ignore this email. Nothing has changed."],
   );
   return { subject: "Your Punya Homes alert settings", text, html, tag: "alert_manage_link" };
+}
+
+export type SearchAlertData = {
+  name: string;
+  searchName: string;
+  homes: AlertHome[];
+  total: number;
+  /** Absolute URLs. */
+  searchUrl: string;
+  manageUrl: string;
+  unsubscribeUrl: string;
+  oneClickUrl: string;
+  siteUrl: (path: string) => string;
+};
+
+/** Transactional alert: the new homes for one saved search, plus manage and unsubscribe links. No marketing. */
+export function searchAlertEmail(d: SearchAlertData, settings: SiteSettings): Built {
+  const searchName = sanitizeHeaderValue(d.searchName);
+  const homes: Action[] = d.homes.map((h) => ({
+    label: [h.isDemo ? "Demo listing — fictional" : null, h.price, h.address, h.facts || null].filter(Boolean).join(" · "),
+    url: d.siteUrl(h.path),
+  }));
+  const more = d.total - d.homes.length;
+  if (more > 0) homes.push({ label: `and ${more} more — see all`, url: d.searchUrl });
+  const count = d.total === 1 ? "1 new home matches" : `${d.total} new homes match`;
+  const outro = settings.idxDisclaimerText ? [settings.idxDisclaimerText] : [];
+  const { text, html } = render(
+    "New homes for your search",
+    [`Hi ${sanitizeHeaderValue(d.name)},`, `${count} your saved search "${searchName}".`],
+    [],
+    null,
+    settings,
+    [...homes, { label: "Manage your alerts", url: d.manageUrl }, { label: "Unsubscribe from this search", url: d.unsubscribeUrl }],
+    outro,
+  );
+  return {
+    subject: `New homes for your search: ${searchName}`,
+    text,
+    html,
+    tag: "search_alert",
+    headers: { "List-Unsubscribe": `<${d.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
 }

@@ -8,12 +8,14 @@ import {
   agentNotificationEmail,
   alertConfirmationEmail,
   manageLinkEmail,
+  searchAlertEmail,
   visitorConfirmationEmail,
   type InquiryEmailData,
 } from "@/server/email/templates";
 import type { ListingSnapshot, SavedListingEntry } from "./record-inquiry";
 import type { AppEnv } from "@/server/config/env";
 import { CONFIRM_LINK_TTL_MS, signAlertToken, siteUrl } from "@/server/alerts/tokens";
+import type { SearchAlertPayload } from "@/server/alerts/run-alerts";
 
 export type ProcessOutboxDeps = {
   db: PrismaClient;
@@ -126,6 +128,43 @@ async function handle(deps: ProcessOutboxDeps, event: { id: string; type: string
       await deps.email.send({
         to: subscriber.email,
         ...manageLinkEmail({ name: subscriber.name, manageUrl: siteUrl(links.site, `/alerts/manage/${token}`) }, deps.settings),
+        idempotencyKey,
+      });
+      return { skipped: false };
+    }
+    case "email.search_alert": {
+      if (!deps.email) return { skipped: true };
+      const links = requireLinks(deps);
+      const payload = event.payload as Partial<SearchAlertPayload> | null;
+      const homes = Array.isArray(payload?.homes) ? payload.homes : [];
+      const search = await deps.db.savedSearch.findUnique({
+        where: { id: savedSearchIdOf(payload) },
+        include: { subscriber: true },
+      });
+      // Checked again at send time: a search stopped after it was queued is never emailed.
+      if (!search || search.deletedAt || search.pausedAt || !search.confirmedAt || search.subscriber.unsubscribedAt) {
+        return { skipped: true };
+      }
+      if (homes.length === 0) return { skipped: true };
+      const version = search.subscriber.tokenVersion;
+      const unsub = signAlertToken({ kind: "unsubscribe", savedSearchId: search.id, subscriberId: search.subscriberId, version }, links.secret);
+      const manage = signAlertToken({ kind: "manage", subscriberId: search.subscriberId, version }, links.secret);
+      await deps.email.send({
+        to: search.subscriber.email,
+        ...searchAlertEmail(
+          {
+            name: search.subscriber.name,
+            searchName: search.name,
+            homes,
+            total: typeof payload?.total === "number" ? payload.total : homes.length,
+            searchUrl: siteUrl(links.site, search.query ? `/search?${search.query}` : "/search"),
+            manageUrl: siteUrl(links.site, `/alerts/manage/${manage}`),
+            unsubscribeUrl: siteUrl(links.site, `/alerts/unsubscribe/${unsub}`),
+            oneClickUrl: siteUrl(links.site, `/alerts/unsubscribe/${unsub}/one-click`),
+            siteUrl: (path) => siteUrl(links.site, path),
+          },
+          deps.settings,
+        ),
         idempotencyKey,
       });
       return { skipped: false };
