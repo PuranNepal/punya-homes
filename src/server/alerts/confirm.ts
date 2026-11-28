@@ -36,7 +36,8 @@ export async function confirmSavedSearch(
   const updated = await db.$transaction(async (tx) => {
     const { count } = await tx.savedSearch.updateMany({
       where: { id: search.id, confirmedAt: null, deletedAt: null },
-      data: { confirmedAt: opts.now, seenListingIds: baseline },
+      // Confirming is an explicit "send me this one", so it also lifts a pause from "unsubscribe from all".
+      data: { confirmedAt: opts.now, seenListingIds: baseline, pausedAt: null },
     });
     if (count > 0 && search.subscriber.unsubscribedAt) {
       await tx.alertSubscriber.update({ where: { id: search.subscriberId }, data: { unsubscribedAt: null } });

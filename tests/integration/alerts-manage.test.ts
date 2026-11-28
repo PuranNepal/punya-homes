@@ -249,3 +249,14 @@ describe("review fixes", () => {
     await expect(newSearch("ada@example.com", "Eleventh")).resolves.toBeTruthy();
   });
 });
+
+test("a search saved before unsubscribe-from-all and confirmed after it is on", async () => {
+  const pending = await newSearch("ada@example.com", "Pending");
+  await unsubscribeAll(db, manageToken(pending.subscriberId), SECRET, now());
+  const { confirmSavedSearch } = await import("@/server/alerts/confirm");
+  const { CONFIRM_LINK_TTL_MS } = await import("@/server/alerts/tokens");
+  const confirm = signAlertToken({ kind: "confirm", savedSearchId: pending.id, expiresAt: Date.now() + CONFIRM_LINK_TTL_MS }, SECRET);
+  expect((await confirmSavedSearch(db, { token: confirm, secret: SECRET, now: now(), matchIds: async () => [] }))?.status).toBe("confirmed");
+  const s = await db.savedSearch.findUniqueOrThrow({ where: { id: pending.id } });
+  expect([s.confirmedAt !== null, s.pausedAt]).toEqual([true, null]);
+});
