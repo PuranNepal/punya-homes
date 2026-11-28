@@ -45,7 +45,7 @@ export default async function ManageAlertsPage({ params }: PageProps<"/alerts/ma
         <div>
           <h1 className="text-3xl font-semibold">Manage your home alerts</h1>
           {subscriber.unsubscribedAt && (
-            <p className="mt-4">You&apos;re unsubscribed from all home alerts. Confirming a new saved search turns alerts back on.</p>
+            <p className="mt-4">You&apos;re unsubscribed from all home alerts, so every search is paused. Resume a search to get its alerts again.</p>
           )}
         </div>
 

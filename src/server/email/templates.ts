@@ -81,7 +81,7 @@ type Row = [label: string, value: string];
 function preferenceRows(prefs: unknown): Row[] {
   if (!prefs || typeof prefs !== "object") return [];
   return Object.entries(prefs as Record<string, unknown>)
-    .filter(([, v]) => v !== null && v !== undefined && v !== "")
+    .filter(([k, v]) => v !== null && v !== undefined && v !== "" && k !== "savedSearchId")
     .map(([k, v]) => [`Preference ${k}`, String(v)] as Row);
 }
 

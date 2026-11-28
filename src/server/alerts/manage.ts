@@ -76,18 +76,31 @@ export async function updateSearch(
       break;
   }
   // The subscriber id in the filter is what stops one person's link from changing someone else's search.
-  const { count } = await db.savedSearch.updateMany({
-    where: { id: searchId, subscriberId: subscriber.id, deletedAt: null },
-    data,
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.savedSearch.updateMany({
+      where: { id: searchId, subscriberId: subscriber.id, deletedAt: null },
+      data,
+    });
+    // Resuming a search is an explicit "send me this one again", so it lifts "unsubscribe from all".
+    // Every other search stays paused (unsubscribeAll paused them).
+    if (count > 0 && edit.type === "resume" && subscriber.unsubscribedAt) {
+      await tx.alertSubscriber.update({ where: { id: subscriber.id }, data: { unsubscribedAt: null } });
+    }
+    return count > 0;
   });
-  return count > 0;
 }
 
-/** "Unsubscribe from all alerts": no search is emailed while this is set. */
+/**
+ * "Unsubscribe from all alerts": pauses every live search too, so confirming or resuming one search
+ * later never quietly turns the others back on.
+ */
 export async function unsubscribeAll(db: PrismaClient, token: string, secret: string, now: Date): Promise<boolean> {
   const subscriber = await subscriberFor(db, token, secret, now);
   if (!subscriber) return false;
-  await db.alertSubscriber.update({ where: { id: subscriber.id }, data: { unsubscribedAt: subscriber.unsubscribedAt ?? now } });
+  await db.$transaction([
+    db.savedSearch.updateMany({ where: { subscriberId: subscriber.id, deletedAt: null, pausedAt: null }, data: { pausedAt: now } }),
+    db.alertSubscriber.update({ where: { id: subscriber.id }, data: { unsubscribedAt: subscriber.unsubscribedAt ?? now } }),
+  ]);
   return true;
 }
 

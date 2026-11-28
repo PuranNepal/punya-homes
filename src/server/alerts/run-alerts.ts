@@ -71,13 +71,13 @@ export async function runAlerts(deps: { db: PrismaClient; search: SearchFn; now:
       const seen = seenIds(s.seenListingIds);
       const seenSet = new Set(seen);
       const fresh = result.listings.filter((l) => !seenSet.has(l.ref.listingId));
-      const freshIds = fresh.map((l) => l.ref.listingId);
+      const matchIds = result.listings.map((l) => l.ref.listingId);
 
       const sent = await db.$transaction(async (tx) => {
         const { count } = await tx.savedSearch.updateMany({
           where: { id: s.id, lastRunAt: s.lastRunAt, deletedAt: null, pausedAt: null },
-          // Newest first, so the cap drops the oldest ids.
-          data: { lastRunAt: now, seenListingIds: [...freshIds, ...seen].slice(0, SEEN_CAP) },
+          // Current matches first, so the cap only ever drops ids that no longer match.
+          data: { lastRunAt: now, seenListingIds: [...new Set([...matchIds, ...seen])].slice(0, SEEN_CAP) },
         });
         if (count === 0 || fresh.length === 0) return false;
         const shown = fresh.slice(0, ALERT_MAX_HOMES);

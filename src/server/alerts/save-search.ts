@@ -2,6 +2,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { MARKETING_CONSENT_VERSION } from "@/domain/inquiry";
 import { findOrCreateLead, isUniqueViolation } from "@/server/leads/record-inquiry";
+import { CONFIRM_LINK_TTL_MS } from "./tokens";
 
 export const SEARCH_ALERTS_CONSENT_VERSION = "search-alerts-v1";
 export const MAX_SAVED_SEARCHES = 10;
@@ -34,7 +35,16 @@ async function attempt(db: PrismaClient, input: SaveSearchInput): Promise<SaveSe
     // Check the limit before writing anything.
     let subscriber = await tx.alertSubscriber.findUnique({ where: { emailNormalized: input.emailNormalized } });
     if (subscriber) {
-      const active = await tx.savedSearch.count({ where: { subscriberId: subscriber.id, deletedAt: null } });
+      // An unconfirmed search whose confirmation link has expired doesn't count, so someone typing
+      // another person's email can't fill that person's limit for long.
+      const confirmCutoff = new Date(Date.now() - CONFIRM_LINK_TTL_MS);
+      const active = await tx.savedSearch.count({
+        where: {
+          subscriberId: subscriber.id,
+          deletedAt: null,
+          OR: [{ confirmedAt: { not: null } }, { createdAt: { gte: confirmCutoff } }],
+        },
+      });
       if (active >= MAX_SAVED_SEARCHES) return { limitReached: true };
     }
 

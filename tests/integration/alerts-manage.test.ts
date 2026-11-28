@@ -199,3 +199,53 @@ describe("one-click unsubscribe (RFC 8058)", () => {
     expect((await db.savedSearch.findUniqueOrThrow({ where: { id: a.id } })).deletedAt).not.toBeNull();
   });
 });
+
+describe("review fixes", () => {
+  test("unsubscribe from all pauses every search; confirming a new one leaves the old ones off", async () => {
+    const old = await newSearch("ada@example.com", "Old");
+    await db.savedSearch.update({ where: { id: old.id }, data: { confirmedAt: new Date() } });
+    await unsubscribeAll(db, manageToken(old.subscriberId), SECRET, now());
+    expect((await db.savedSearch.findUniqueOrThrow({ where: { id: old.id } })).pausedAt).not.toBeNull();
+
+    const fresh = await newSearch("ada@example.com", "New");
+    const { confirmSavedSearch } = await import("@/server/alerts/confirm");
+    const { CONFIRM_LINK_TTL_MS } = await import("@/server/alerts/tokens");
+    const confirm = signAlertToken({ kind: "confirm", savedSearchId: fresh.id, expiresAt: Date.now() + CONFIRM_LINK_TTL_MS }, SECRET);
+    await confirmSavedSearch(db, { token: confirm, secret: SECRET, now: now(), matchIds: async () => [] });
+
+    expect((await db.alertSubscriber.findUniqueOrThrow({ where: { id: old.subscriberId } })).unsubscribedAt).toBeNull();
+    expect((await db.savedSearch.findUniqueOrThrow({ where: { id: old.id } })).pausedAt).not.toBeNull();
+    expect((await db.savedSearch.findUniqueOrThrow({ where: { id: fresh.id } })).pausedAt).toBeNull();
+  });
+
+  test("resuming one search after unsubscribe-from-all turns alerts back on for that search only", async () => {
+    const a = await newSearch("ada@example.com", "A");
+    const b = await newSearch("ada@example.com", "B");
+    const t = manageToken(a.subscriberId);
+    await unsubscribeAll(db, t, SECRET, now());
+    expect(await updateSearch(db, t, SECRET, now(), a.id, { type: "resume" })).toBe(true);
+    expect((await db.alertSubscriber.findUniqueOrThrow({ where: { id: a.subscriberId } })).unsubscribedAt).toBeNull();
+    expect((await db.savedSearch.findUniqueOrThrow({ where: { id: b.id } })).pausedAt).not.toBeNull();
+  });
+
+  test("after delete-my-information, old unsubscribe links are refused too", async () => {
+    const a = await newSearch();
+    const u = unsubToken(a.id, a.subscriberId);
+    await requestDeletion(db, manageToken(a.subscriberId), SECRET, now());
+    expect(await findSearchForUnsubscribe(db, u, SECRET, now())).toBeNull();
+    expect(await unsubscribeOne(db, u, SECRET, now())).toBeNull();
+  });
+
+  test("an unsubscribe token is not accepted as a manage link", async () => {
+    const a = await newSearch();
+    expect(await loadManage(db, unsubToken(a.id, a.subscriberId), SECRET, now())).toBeNull();
+  });
+
+  test("expired unconfirmed searches don't count toward the 10-search limit", async () => {
+    const first = await newSearch();
+    for (let i = 0; i < 9; i++) await newSearch("ada@example.com", `S${i}`);
+    const old = new Date(Date.now() - 73 * 3600_000);
+    await db.savedSearch.updateMany({ where: { subscriberId: first.subscriberId }, data: { createdAt: old } });
+    await expect(newSearch("ada@example.com", "Eleventh")).resolves.toBeTruthy();
+  });
+});
