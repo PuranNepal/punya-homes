@@ -9,6 +9,7 @@ const listings = generateDemoListings({ seed: 20261121, count: 3, markets: MARKE
 const getSavedListings = vi.fn();
 vi.mock("@/app/saved/actions", () => ({ getSavedListings: (refs: unknown) => getSavedListings(refs) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@/app/inquiry/actions", () => ({ submitInquiry: vi.fn() }));
 
 import { SavedHomesView } from "@/components/saved/SavedHomesView";
 
@@ -48,5 +49,30 @@ describe("SavedHomesView", () => {
     const missing = (await screen.findByText("This home is no longer available.")).closest("li")!;
     await user.click(within(missing).getByRole("button", { name: "Remove" }));
     expect(JSON.parse(localStorage.getItem(SAVED_HOMES_KEY) ?? "[]")).toEqual([]);
+  });
+});
+
+describe("Send these to Punya", () => {
+  const sendForm = { initialToken: "t1", settings: { agentLicensedName: "Punya Nepal", brokerageName: "Realty ONE Group Music City" } } as never;
+
+  test("offers the form with only the available homes", async () => {
+    localStorage.setItem(SAVED_HOMES_KEY, JSON.stringify([ref("demo-0001"), ref("demo-9999")]));
+    getSavedListings.mockResolvedValue([
+      { ref: ref("demo-0001"), listing: listings[0] },
+      { ref: ref("demo-9999"), listing: null },
+    ]);
+    const { container } = render(<SavedHomesView sendForm={sendForm} />);
+    expect(await screen.findByRole("heading", { name: "Send these to Punya" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send to Punya" })).toBeInTheDocument();
+    const hidden = container.querySelector<HTMLInputElement>("input[name=savedListingIds]");
+    expect(hidden?.value).toBe(listings[0]!.ref.listingId);
+  });
+
+  test("no form when nothing is available", async () => {
+    localStorage.setItem(SAVED_HOMES_KEY, JSON.stringify([ref("demo-9999")]));
+    getSavedListings.mockResolvedValue([{ ref: ref("demo-9999"), listing: null }]);
+    render(<SavedHomesView sendForm={sendForm} />);
+    await screen.findByText("This home is no longer available.");
+    expect(screen.queryByRole("heading", { name: "Send these to Punya" })).toBeNull();
   });
 });

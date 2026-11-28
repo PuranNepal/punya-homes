@@ -75,3 +75,37 @@ describe("email templates", () => {
     expect(withPhone.text).toContain("615-555-0199");
   });
 });
+
+describe("saved homes list email", () => {
+  const saved = {
+    ...data,
+    kind: "SAVED_HOMES" as const,
+    listing: null,
+    listingFound: null,
+    showing: null,
+    savedListings: [
+      { listingId: "demo-0001", found: true, snapshot: { mlsId: "DEMO-0001", line1: "1 <b>Main</b> St", city: "Franklin", postalCode: "37064", price: 450000 } },
+      { listingId: "demo-0009", found: false, snapshot: null },
+    ],
+  };
+
+  test("agent subject and one row per home", () => {
+    const m = agentNotificationEmail(saved, SITE_DEFAULTS);
+    expect(m.subject).toBe("New saved homes list: Jordan Lee");
+    expect(m.text).toContain("DEMO-0001");
+    expect(m.text).toContain("$450,000");
+    expect(m.text).toContain("demo-0009 — listing not found");
+  });
+
+  test("home details are escaped in HTML", () => {
+    const m = agentNotificationEmail(saved, SITE_DEFAULTS);
+    expect(m.html).toContain("1 &lt;b&gt;Main&lt;/b&gt; St");
+    expect(m.html).not.toContain("<b>Main</b>");
+  });
+
+  test("visitor gets the generic success copy", () => {
+    expect(visitorConfirmationEmail(saved, SITE_DEFAULTS).text).toContain(
+      "Thank you — your message has been sent. Punya will get back to you soon.",
+    );
+  });
+});

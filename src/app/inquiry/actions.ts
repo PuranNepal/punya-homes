@@ -6,9 +6,9 @@ import { validateInquiry, type FieldErrors, type InquiryKind } from "@/domain/in
 import { getEnv } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
 import { runOutboxNow } from "@/server/leads/outbox";
-import { recordInquiry, type InquiryRecordInput } from "@/server/leads/record-inquiry";
+import { lookupListing } from "@/server/leads/listing-lookup";
+import { recordInquiry, type InquiryRecordInput, type SavedListingEntry } from "@/server/leads/record-inquiry";
 import { submissionKey } from "@/server/leads/submission-key";
-import { getListingService } from "@/server/listings/listing-service";
 import { clientIp, hashIp } from "@/server/security/ip";
 import { issueFormToken, getSigningSecret, verifyFormToken } from "@/server/security/form-token";
 import { createMemoryRateLimiter } from "@/server/security/rate-limit";
@@ -82,31 +82,28 @@ export async function submitInquiry(_prev: InquiryFormState, formData: FormData)
   //    the inquiry is stored with the listing marked unknown (found: null) and no snapshot.
   let listing: InquiryRecordInput["listing"] = null;
   if (inquiry.listingId) {
-    try {
-      const found = await getListingService().getById(inquiry.listingId);
-      listing = found
-        ? {
-            providerKey: found.ref.providerKey,
-            listingId: found.ref.listingId,
-            found: true,
-            snapshot: {
-              mlsId: found.mlsId,
-              line1: found.address.displayAddress ? found.address.line1 : null,
-              city: found.address.city,
-              postalCode: found.address.postalCode,
-              price: found.price,
-            },
-          }
-        : { providerKey: "unknown", listingId: inquiry.listingId, found: false, snapshot: null };
-    } catch (err) {
-      console.error("Listing lookup for inquiry failed", err instanceof Error ? err.name : "unknown error");
-      listing = { providerKey: "unknown", listingId: inquiry.listingId, found: null, snapshot: null };
-    }
+    const looked = await lookupListing(inquiry.listingId);
+    listing = { providerKey: looked.providerKey, listingId: inquiry.listingId, found: looked.found, snapshot: looked.snapshot };
+  }
+  let savedListings: SavedListingEntry[] | undefined;
+  if (inquiry.savedListingIds) {
+    savedListings = await Promise.all(
+      inquiry.savedListingIds.map(async (id) => {
+        const { found, snapshot } = await lookupListing(id);
+        return { listingId: id, found, snapshot };
+      }),
+    );
   }
 
   // 7. Record.
   try {
-    await recordInquiry(getDb(), { ...inquiry, submissionToken: submissionKey(check.nonce, inquiry), ipHash, listing });
+    await recordInquiry(getDb(), {
+      ...inquiry,
+      submissionToken: submissionKey(check.nonce, inquiry),
+      ipHash,
+      listing,
+      ...(savedListings ? { savedListings } : {}),
+    });
   } catch (err) {
     console.error("Inquiry submission failed", err instanceof Error ? err.name : "unknown error");
     return fail({ form: "We couldn't send your message. Please try again in a moment." }, submittedToken);

@@ -251,3 +251,52 @@ describe("submitInquiry", () => {
     expect(runOutboxNow).toHaveBeenCalled();
   });
 });
+
+describe("saved homes sent to Punya", () => {
+  const savedHomes = (extra: Record<string, string> = {}) => ({
+    kind: "saved_homes",
+    name: "Test Buyer",
+    email: `buyer${++emailN}@example.com`,
+    savedListingIds: "demo-1,demo-2,demo-3",
+    token: token(),
+    ...extra,
+  });
+
+  test("each saved home is looked up on the server; posted prices are ignored", async () => {
+    getById.mockImplementation(async (id: string) =>
+      id === "demo-3"
+        ? null
+        : {
+            ref: { providerKey: "mock", listingId: id },
+            mlsId: id.toUpperCase(),
+            price: 450000,
+            address: { line1: `${id} Main St`, city: "Franklin", postalCode: "37064", displayAddress: true },
+          },
+    );
+    const result = await submitInquiry(idle, form(savedHomes({ price: "1" })));
+    expect(result.status).toBe("success");
+    const input = recordInquiry.mock.calls[0]![1];
+    expect(input.kind).toBe("saved_homes");
+    expect(input.savedListings).toEqual([
+      { listingId: "demo-1", found: true, snapshot: { mlsId: "DEMO-1", line1: "demo-1 Main St", city: "Franklin", postalCode: "37064", price: 450000 } },
+      { listingId: "demo-2", found: true, snapshot: { mlsId: "DEMO-2", line1: "demo-2 Main St", city: "Franklin", postalCode: "37064", price: 450000 } },
+      { listingId: "demo-3", found: false, snapshot: null },
+    ]);
+  });
+
+  test("a lookup failure keeps the lead (that home marked unknown)", async () => {
+    getById.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await submitInquiry(idle, form(savedHomes({ savedListingIds: "demo-1" })));
+    expect(result.status).toBe("success");
+    expect(recordInquiry.mock.calls[0]![1].savedListings).toEqual([{ listingId: "demo-1", found: null, snapshot: null }]);
+  });
+
+  test("different saved lists on the same token are both stored", async () => {
+    const t = token();
+    await submitInquiry(idle, form(savedHomes({ token: t, email: "same@example.com", savedListingIds: "demo-1" })));
+    await submitInquiry(idle, form(savedHomes({ token: t, email: "same@example.com", savedListingIds: "demo-2" })));
+    const keys = recordInquiry.mock.calls.map((c) => c[1].submissionToken);
+    expect(new Set(keys).size).toBe(2);
+  });
+});

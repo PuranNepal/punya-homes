@@ -167,3 +167,29 @@ describe("validateInquiry", () => {
     });
   });
 });
+
+describe("saved_homes kind", () => {
+  const saved = { kind: "saved_homes", name: "Jo Buyer", email: "jo@example.com" };
+
+  it("valid list of ids", () => {
+    const r = validateInquiry({ ...saved, savedListingIds: "demo-0002, demo-0001,demo-0002" }, NOW);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.kind).toBe("saved_homes");
+      expect(r.value.savedListingIds).toEqual(["demo-0002", "demo-0001"]);
+      expect(r.value.message).toBeNull();
+    }
+  });
+
+  it("no ids is a form error", () => {
+    const r = validateInquiry({ ...saved, savedListingIds: "" }, NOW);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.form).toBeDefined();
+  });
+
+  it("more than 20 ids is a form error", () => {
+    const ids = Array.from({ length: 21 }, (_, i) => `demo-${i}`).join(",");
+    const r = validateInquiry({ ...saved, savedListingIds: ids }, NOW);
+    expect(r.ok).toBe(false);
+  });
+});

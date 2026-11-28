@@ -33,6 +33,8 @@ enum InquiryType {
   QUESTION
   SHOWING_REQUEST
   CONSULTATION
+  SAVED_HOMES
+  ALERT_REQUEST
 }
 
 enum ShowingStatus {
@@ -78,7 +80,8 @@ model Inquiry {
   listingId          String?
   listingFound       Boolean?
   listingSnapshot    Json? /// server-looked-up { mlsId, line1, city, postalCode, price }; never client-supplied
-  preferences        Json? /// consultation: { location, minPrice, maxPrice, beds, baths }
+  preferences        Json? /// consultation: { location, minPrice, maxPrice, beds, baths }; alert request: { query, frequency }
+  savedListings      Json? /// saved homes sent to Punya: [{ listingId, found, snapshot }], server-looked-up
   submissionToken    String          @unique /// idempotency
   createdAt          DateTime        @default(now())
   showing            ShowingRequest?

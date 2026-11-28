@@ -15,6 +15,8 @@ export type InquiryListing = { id: string; address: string | null; mlsId: string
 type Props = {
   kind: InquiryKind;
   listing?: InquiryListing;
+  /** kind "saved_homes": ids of the saved homes to send (available ones only). */
+  savedListingIds?: string[];
   initialToken: string;
   /** Called with the token each submission returns, so a parent can hand it to the next form. */
   onToken?: (token: string) => void;
@@ -27,6 +29,7 @@ const SUBMIT_LABEL: Record<InquiryKind, string> = {
   contact: "Send Message",
   property_info: "Send Message",
   consultation: "Request Consultation",
+  saved_homes: "Send to Punya",
 };
 
 const MESSAGE_LABEL: Record<InquiryKind, string> = {
@@ -35,6 +38,7 @@ const MESSAGE_LABEL: Record<InquiryKind, string> = {
   property_info: "Message (optional)",
   showing: "Additional message",
   consultation: "Message",
+  saved_homes: "Message (optional)",
 };
 
 const TIME_OPTIONS = [
@@ -57,7 +61,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-export function InquiryForm({ kind, listing, initialToken, onToken, settings }: Props) {
+export function InquiryForm({ kind, listing, savedListingIds, initialToken, onToken, settings }: Props) {
   // The server action is passed directly (not wrapped) so the form still works without JavaScript.
   const [state, formAction, pending] = useActionState<InquiryFormState, FormData>(submitInquiry, {
     status: "idle",
@@ -114,6 +118,7 @@ export function InquiryForm({ kind, listing, initialToken, onToken, settings }: 
       <input type="hidden" name="token" value={state.token} />
       <input type="hidden" name="kind" value={kind} />
       {listing && <input type="hidden" name="listingId" value={listing.id} />}
+      {savedListingIds && <input type="hidden" name="savedListingIds" value={savedListingIds.join(",")} />}
 
       {/* Honeypot: real visitors never see or fill this. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">

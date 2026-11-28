@@ -9,7 +9,7 @@ import {
   visitorConfirmationEmail,
   type InquiryEmailData,
 } from "@/server/email/templates";
-import type { ListingSnapshot } from "./record-inquiry";
+import type { ListingSnapshot, SavedListingEntry } from "./record-inquiry";
 
 export type ProcessOutboxDeps = {
   db: PrismaClient;
@@ -52,6 +52,7 @@ async function loadEmailData(db: PrismaClient, inquiryId: string): Promise<Inqui
       ? { preferredDate: inquiry.showing.preferredDate, preferredTime: inquiry.showing.preferredTime }
       : null,
     preferences: inquiry.preferences,
+    savedListings: (inquiry.savedListings as SavedListingEntry[] | null) ?? null,
     marketingConsent: consent?.granted === true && consent.withdrawnAt === null,
     receivedAt: inquiry.createdAt,
   };

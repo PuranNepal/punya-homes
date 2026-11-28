@@ -273,3 +273,27 @@ describe("lead dedupe: email, then phone", () => {
     expect(b.leadId).toBe(a.leadId);
   });
 });
+
+describe("saved homes sent to Punya", () => {
+  test("stores a SAVED_HOMES inquiry with server snapshots and an activity", async () => {
+    const snap = (n: number) => ({ mlsId: `DEMO-000${n}`, line1: `${n} Main St`, city: "Franklin", postalCode: "37064", price: 400000 + n });
+    const result = await recordInquiry(db, {
+      ...showingInput({ submissionToken: "saved-1" }),
+      kind: "saved_homes",
+      listingId: null,
+      showing: undefined,
+      listing: null,
+      savedListingIds: ["demo-0001", "demo-0002", "demo-0003"],
+      savedListings: [
+        { listingId: "demo-0001", found: true, snapshot: snap(1) },
+        { listingId: "demo-0002", found: true, snapshot: snap(2) },
+        { listingId: "demo-0003", found: false, snapshot: null },
+      ],
+    });
+    const inquiry = await db.inquiry.findUniqueOrThrow({ where: { id: result.inquiryId } });
+    expect(inquiry.type).toBe("SAVED_HOMES");
+    expect(inquiry.savedListings).toHaveLength(3);
+    const activity = await db.activity.findFirstOrThrow({ where: { leadId: result.leadId } });
+    expect(activity.summary).toBe("Saved homes sent: 3 homes");
+  });
+});

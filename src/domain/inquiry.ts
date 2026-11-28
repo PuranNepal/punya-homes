@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export type InquiryKind = "contact" | "property_info" | "question" | "showing" | "consultation";
+export type InquiryKind = "contact" | "property_info" | "question" | "showing" | "consultation" | "saved_homes";
 
 export type ValidatedInquiry = {
   kind: InquiryKind;
@@ -14,6 +14,7 @@ export type ValidatedInquiry = {
   listingId: string | null; // required for showing, property_info
   showing?: { preferredDate: string; preferredTime: string }; // kind === "showing"
   preferences?: { location?: string; minPrice?: number; maxPrice?: number; beds?: number; baths?: number }; // consultation
+  savedListingIds?: string[]; // kind === "saved_homes" (1–20 ids, de-duplicated, order kept)
 };
 
 export type FieldErrors = Partial<
@@ -23,7 +24,9 @@ export type FieldErrors = Partial<
 export const CONTACT_NOTICE_VERSION = "contact-notice-v1";
 export const MARKETING_CONSENT_VERSION = "marketing-email-v1";
 
-const KINDS: readonly InquiryKind[] = ["contact", "property_info", "question", "showing", "consultation"];
+const KINDS: readonly InquiryKind[] = ["contact", "property_info", "question", "showing", "consultation", "saved_homes"];
+const MAX_SAVED_LISTINGS = 20;
+const MAX_LISTING_ID = 100;
 const TIME_BUCKETS = ["morning", "afternoon", "evening", "specific"] as const;
 const MAX_NAME = 100;
 const MAX_EMAIL = 254;
@@ -168,6 +171,16 @@ export function validateInquiry(
     if (dateOk && time) showing = { preferredDate: dateRaw, preferredTime: time };
   }
 
+  let savedListingIds: string[] | undefined;
+  if (kind === "saved_homes") {
+    const ids = [...new Set(field(form, "savedListingIds").split(",").map((id) => id.trim()).filter(Boolean))];
+    if (ids.length === 0 || ids.length > MAX_SAVED_LISTINGS || ids.some((id) => id.length > MAX_LISTING_ID)) {
+      errors.form = "Something went wrong. Please try again.";
+    } else {
+      savedListingIds = ids;
+    }
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const value: ValidatedInquiry = {
@@ -182,6 +195,7 @@ export function validateInquiry(
     listingId,
   };
   if (showing) value.showing = showing;
+  if (savedListingIds) value.savedListingIds = savedListingIds;
   if (kind === "consultation") {
     const prefs = preferences(form);
     if (prefs) value.preferences = prefs;

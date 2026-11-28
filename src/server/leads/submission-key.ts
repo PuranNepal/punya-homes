@@ -17,6 +17,7 @@ export function submissionKey(nonce: string, inquiry: ValidatedInquiry): string 
     inquiry.showing?.preferredDate ?? null,
     inquiry.showing?.preferredTime ?? null,
     inquiry.preferences ?? null,
+    inquiry.savedListingIds ? [...inquiry.savedListingIds].sort() : null,
   ]);
   return `${nonce}.${createHash("sha256").update(content).digest("base64url")}`;
 }

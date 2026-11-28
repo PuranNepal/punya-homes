@@ -19,7 +19,11 @@ export type InquiryRecordInput = ValidatedInquiry & {
   ipHash: string | null;
   /** `found: null` means the lookup failed, so whether the listing exists is unknown. */
   listing: { providerKey: string; listingId: string; found: boolean | null; snapshot: ListingSnapshot | null } | null;
+  /** kind "saved_homes": each saved home, looked up on the server. */
+  savedListings?: SavedListingEntry[];
 };
+
+export type SavedListingEntry = { listingId: string; found: boolean | null; snapshot: ListingSnapshot | null };
 
 export type InquiryRecordResult = { inquiryId: string; leadId: string; duplicate: boolean };
 
@@ -29,6 +33,7 @@ const TYPE_BY_KIND = {
   question: "QUESTION",
   showing: "SHOWING_REQUEST",
   consultation: "CONSULTATION",
+  saved_homes: "SAVED_HOMES",
 } as const satisfies Record<InquiryKind, string>;
 
 function activitySummary(input: InquiryRecordInput): { kind: string; summary: string } {
@@ -45,6 +50,10 @@ function activitySummary(input: InquiryRecordInput): { kind: string; summary: st
       return { kind: "property_info", summary: `Property info request: ${ref}` };
     case "consultation":
       return { kind: "consultation", summary: "Consultation request" };
+    case "saved_homes": {
+      const n = input.savedListings?.length ?? input.savedListingIds?.length ?? 0;
+      return { kind: "saved_homes", summary: `Saved homes sent: ${n} ${n === 1 ? "home" : "homes"}` };
+    }
     default:
       return { kind: "message", summary: "Message received" };
   }
@@ -106,6 +115,7 @@ async function attempt(db: PrismaClient, input: InquiryRecordInput): Promise<Inq
         listingFound: input.listing?.found ?? null,
         listingSnapshot: input.listing?.snapshot ?? Prisma.JsonNull,
         preferences: input.preferences ?? Prisma.JsonNull,
+        savedListings: input.savedListings ?? Prisma.JsonNull,
         submissionToken: input.submissionToken,
         ...(type === "SHOWING_REQUEST" && input.showing
           ? { showing: { create: { preferredDate: input.showing.preferredDate, preferredTime: input.showing.preferredTime } } }

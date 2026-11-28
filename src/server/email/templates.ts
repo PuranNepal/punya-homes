@@ -1,6 +1,6 @@
 import type { InquiryType } from "@/generated/prisma/client";
 import type { SiteSettings } from "@/config/site-defaults";
-import type { ListingSnapshot } from "@/server/leads/record-inquiry";
+import type { ListingSnapshot, SavedListingEntry } from "@/server/leads/record-inquiry";
 import type { EmailMessage } from "./email-provider";
 
 export type InquiryEmailData = {
@@ -18,6 +18,8 @@ export type InquiryEmailData = {
   preferences: unknown;
   marketingConsent: boolean;
   receivedAt: Date;
+  /** SAVED_HOMES: each saved home as looked up on the server. */
+  savedListings?: SavedListingEntry[] | null;
 };
 
 type Built = Omit<EmailMessage, "to">;
@@ -28,6 +30,8 @@ const KIND_LABEL: Record<InquiryType, string> = {
   QUESTION: "question",
   SHOWING_REQUEST: "showing request",
   CONSULTATION: "consultation request",
+  SAVED_HOMES: "saved homes list",
+  ALERT_REQUEST: "saved search",
 };
 
 const ASKED_ABOUT: Record<InquiryType, string> = {
@@ -36,6 +40,8 @@ const ASKED_ABOUT: Record<InquiryType, string> = {
   QUESTION: "a question",
   SHOWING_REQUEST: "a showing",
   CONSULTATION: "a consultation",
+  SAVED_HOMES: "your saved homes",
+  ALERT_REQUEST: "alerts for a saved search",
 };
 
 const SHOWING_SUCCESS = "Your showing request has been received. Punya will contact you to confirm availability.";
@@ -122,6 +128,14 @@ export function agentNotificationEmail(d: InquiryEmailData, settings: SiteSettin
   if (d.showing) {
     rows.push(["Preferred date", d.showing.preferredDate], ["Preferred time", d.showing.preferredTime]);
   }
+  (d.savedListings ?? []).forEach((home, i) => {
+    rows.push([
+      `Home ${i + 1}`,
+      home.snapshot
+        ? `${home.snapshot.mlsId ?? home.listingId} — ${listingLine(home.snapshot)}`
+        : `${home.listingId} — ${home.found === null ? "details could not be loaded" : "listing not found"}`,
+    ]);
+  });
   rows.push(...preferenceRows(d.preferences));
   rows.push(["Marketing consent", d.marketingConsent ? "Yes" : "No"], ["Received", chicagoTime(d.receivedAt)]);
   const warning =
