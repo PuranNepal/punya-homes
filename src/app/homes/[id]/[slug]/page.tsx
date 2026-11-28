@@ -10,6 +10,7 @@ import { SimilarHomes } from "@/components/listing-detail/SimilarHomes";
 import { Badge } from "@/components/ui/Badge";
 import { Container } from "@/components/ui/Container";
 import type { Listing } from "@/domain/listing";
+import { HeartButton } from "@/components/saved/HeartButton";
 import { decodeListingId, formatPrice, formatStatus, listingPath, listingSlug } from "@/domain/format";
 import { getEnv } from "@/server/config/env";
 import { getListingService } from "@/server/listings/listing-service";
@@ -65,6 +66,11 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={listing.status === "active" ? "success" : "neutral"}>{formatStatus(listing.status)}</Badge>
               {listing.isDemo && <Badge tone="demo">DEMO</Badge>}
+              <HeartButton
+                listingRef={listing.ref}
+                address={address.displayAddress ? address.line1 : null}
+                className="ml-auto border border-border shadow-none"
+              />
             </div>
             <p className="mt-3 font-heading text-3xl font-semibold text-navy-900">{formatPrice(listing.price)}</p>
             {address.displayAddress ? (

@@ -3,6 +3,7 @@ import { BrokerageIdentification } from "@/components/compliance/BrokerageIdenti
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import type { SiteSettings } from "@/config/site-defaults";
+import { SavedCount } from "@/components/saved/SavedCount";
 import { MobileMenu } from "./MobileMenu";
 import { NAV_ITEMS } from "./nav";
 
@@ -33,6 +34,7 @@ export function Header({ settings, showPlaceholders }: { settings: SiteSettings;
           </ul>
         </nav>
         <div className="flex items-center gap-2">
+          <SavedCount />
           <span className="hidden sm:block">
             <Button href="/search" variant="gold">
               Find Your Home

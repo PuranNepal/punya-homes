@@ -11,6 +11,7 @@ import {
   listingPath,
 } from "@/domain/format";
 import type { Listing, ListingStatus } from "@/domain/listing";
+import { HeartButton } from "@/components/saved/HeartButton";
 import { ListingImage } from "./ListingImage";
 
 const STATUS_TONE: Record<ListingStatus, "success" | "warning" | "neutral"> = {
@@ -35,6 +36,11 @@ export function ListingCard({ listing, priority }: { listing: Listing; priority?
     <Card className="flex h-full flex-col">
       <div className="relative">
         <ListingImage media={listing.media[0]} priority={priority} />
+        <HeartButton
+          listingRef={listing.ref}
+          address={address.displayAddress ? address.line1 : null}
+          className="absolute right-3 top-3"
+        />
         <div className="absolute left-3 top-3 flex gap-2">
           <Badge tone={STATUS_TONE[listing.status]}>{formatStatus(listing.status)}</Badge>
           {listing.isDemo && <Badge tone="demo">DEMO</Badge>}
