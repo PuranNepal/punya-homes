@@ -3,6 +3,7 @@ import { LocalCrmProvider } from "@/server/crm/local-crm";
 import { getEnv } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
 import { getEmailProvider } from "@/server/email/email-provider";
+import { getSigningSecret } from "@/server/security/signing-secret";
 import { getSiteSettings } from "@/server/settings/site-settings";
 import { processOutbox, type ProcessOutboxResult } from "./process-outbox";
 
@@ -18,5 +19,6 @@ export async function runOutboxNow(): Promise<ProcessOutboxResult> {
     crm: new LocalCrmProvider(),
     settings: await getSiteSettings(),
     agentEmail: env.AGENT_NOTIFICATION_EMAIL ?? null,
+    links: { secret: getSigningSecret(env), site: env },
   });
 }

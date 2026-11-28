@@ -6,10 +6,13 @@ import type { CrmProvider } from "@/server/crm/crm-provider";
 import type { EmailProvider } from "@/server/email/email-provider";
 import {
   agentNotificationEmail,
+  alertConfirmationEmail,
   visitorConfirmationEmail,
   type InquiryEmailData,
 } from "@/server/email/templates";
 import type { ListingSnapshot, SavedListingEntry } from "./record-inquiry";
+import type { AppEnv } from "@/server/config/env";
+import { CONFIRM_LINK_TTL_MS, signAlertToken, siteUrl } from "@/server/alerts/tokens";
 
 export type ProcessOutboxDeps = {
   db: PrismaClient;
@@ -17,6 +20,8 @@ export type ProcessOutboxDeps = {
   crm: CrmProvider;
   settings: SiteSettings;
   agentEmail: string | null;
+  /** Needed for alert emails: the signing secret and SITE_URL for absolute links. */
+  links?: { secret: string; site: Pick<AppEnv, "SITE_URL"> };
   now?: Date;
   limit?: number;
 };
@@ -64,10 +69,50 @@ function inquiryIdOf(payload: unknown): string {
   return id;
 }
 
+function savedSearchIdOf(payload: unknown): string {
+  const id = (payload as { savedSearchId?: unknown } | null)?.savedSearchId;
+  if (typeof id !== "string") throw new Error("outbox payload has no savedSearchId");
+  return id;
+}
+
+function requireLinks(deps: ProcessOutboxDeps) {
+  if (!deps.links) throw new Error("alert email links are not configured (signing secret / SITE_URL)");
+  return deps.links;
+}
+
 async function handle(deps: ProcessOutboxDeps, event: { id: string; type: string; payload: unknown }): Promise<Outcome> {
-  const inquiryId = inquiryIdOf(event.payload);
   // The event id is stable across retries, so a provider can drop a resend of the same message.
   const idempotencyKey = event.id;
+  switch (event.type) {
+    case "email.alert_confirmation": {
+      if (!deps.email) return { skipped: true };
+      const links = requireLinks(deps);
+      const search = await deps.db.savedSearch.findUnique({
+        where: { id: savedSearchIdOf(event.payload) },
+        include: { subscriber: true },
+      });
+      if (!search || search.deletedAt || search.confirmedAt) return { skipped: true };
+      const token = signAlertToken(
+        { kind: "confirm", savedSearchId: search.id, expiresAt: (deps.now ?? new Date()).getTime() + CONFIRM_LINK_TTL_MS },
+        links.secret,
+      );
+      await deps.email.send({
+        to: search.subscriber.email,
+        ...alertConfirmationEmail(
+          {
+            name: search.subscriber.name,
+            searchName: search.name,
+            frequency: search.frequency,
+            confirmUrl: siteUrl(links.site, `/alerts/confirm/${token}`),
+          },
+          deps.settings,
+        ),
+        idempotencyKey,
+      });
+      return { skipped: false };
+    }
+  }
+  const inquiryId = inquiryIdOf(event.payload);
   switch (event.type) {
     case "crm.sync_inquiry":
       await deps.crm.syncInquiry(inquiryId);

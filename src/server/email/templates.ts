@@ -90,11 +90,23 @@ function brokerageLines(s: SiteSettings): string[] {
   return lines;
 }
 
-function render(heading: string, intro: string[], rows: Row[], warning: string | null, s: SiteSettings) {
+type Action = { label: string; url: string };
+
+function render(
+  heading: string,
+  intro: string[],
+  rows: Row[],
+  warning: string | null,
+  s: SiteSettings,
+  actions: Action[] = [],
+  outro: string[] = [],
+) {
   const block = brokerageLines(s);
   const textParts = [heading, "", ...intro];
   if (warning) textParts.push("", `WARNING: ${warning}`);
   if (rows.length) textParts.push("", ...rows.map(([k, v]) => `${k}: ${v}`));
+  if (actions.length) textParts.push("", ...actions.map((a) => `${a.label}: ${a.url}`));
+  if (outro.length) textParts.push("", ...outro);
   textParts.push("", "--", ...block);
 
   const htmlParts = [`<h2>${escapeHtml(heading)}</h2>`, ...intro.map((p) => `<p>${escapeHtml(p)}</p>`)];
@@ -108,6 +120,8 @@ function render(heading: string, intro: string[], rows: Row[], warning: string |
         "</table>",
     );
   }
+  for (const a of actions) htmlParts.push(`<p><a href="${escapeHtml(a.url)}">${escapeHtml(a.label)}</a></p>`);
+  htmlParts.push(...outro.map((p) => `<p>${escapeHtml(p)}</p>`));
   htmlParts.push("<hr>", `<p>${block.map(escapeHtml).join("<br>")}</p>`);
   return { text: textParts.join("\n"), html: `<!doctype html><html><body>${htmlParts.join("")}</body></html>` };
 }
@@ -161,4 +175,35 @@ export function visitorConfirmationEmail(d: InquiryEmailData, settings: SiteSett
     settings,
   );
   return { subject: "We received your request — Punya Homes", text, html, tag: "visitor_confirmation" };
+}
+
+export const FREQUENCY_LABEL: Record<"INSTANT" | "DAILY" | "WEEKLY", string> = {
+  INSTANT: "As soon as new homes match",
+  DAILY: "Once a day",
+  WEEKLY: "Once a week",
+};
+
+export type AlertConfirmationData = {
+  name: string;
+  searchName: string;
+  frequency: keyof typeof FREQUENCY_LABEL;
+  confirmUrl: string;
+};
+
+/** Sent when a search is saved. Nothing is subscribed until the visitor clicks Confirm on the page it opens. */
+export function alertConfirmationEmail(d: AlertConfirmationData, settings: SiteSettings): Built {
+  const searchName = sanitizeHeaderValue(d.searchName);
+  const { text, html } = render(
+    "Confirm your home alerts",
+    [`Hi ${sanitizeHeaderValue(d.name)},`, "Please confirm that you want email alerts for this saved search."],
+    [
+      ["Search", searchName],
+      ["How often", FREQUENCY_LABEL[d.frequency]],
+    ],
+    null,
+    settings,
+    [{ label: "Confirm alerts", url: d.confirmUrl }],
+    ["If you didn't ask for this, ignore this email — you won't get any alerts."],
+  );
+  return { subject: "Confirm your home alerts — Punya Homes", text, html, tag: "alert_confirmation" };
 }

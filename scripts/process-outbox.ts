@@ -8,6 +8,7 @@ import { parseEnv } from "../src/server/config/env";
 import { pgAdapterConfig } from "../src/server/db/pool-config";
 import { getEmailProvider } from "../src/server/email/email-provider";
 import { processOutbox } from "../src/server/leads/process-outbox";
+import { getSigningSecret } from "../src/server/security/signing-secret";
 
 config({ path: ".env.local" });
 config();
@@ -25,6 +26,7 @@ async function main() {
       crm: new LocalCrmProvider(),
       settings: SITE_DEFAULTS,
       agentEmail: env.AGENT_NOTIFICATION_EMAIL ?? null,
+      links: { secret: getSigningSecret(env), site: env },
     });
     console.log(`Outbox: ${result.done} done, ${result.retried} retried, ${result.failed} failed.`);
   } finally {

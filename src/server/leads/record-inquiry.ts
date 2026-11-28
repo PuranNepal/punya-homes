@@ -59,50 +59,61 @@ function activitySummary(input: InquiryRecordInput): { kind: string; summary: st
   }
 }
 
+type LeadContact = Pick<ValidatedInquiry, "name" | "email" | "emailNormalized" | "phone" | "phoneNormalized">;
+
+/**
+ * Finds the visitor's lead or creates one, inside the caller's transaction.
+ * Dedupe by normalized email, then by phone (spec §5.8). With an email given, the phone fallback
+ * only matches a lead that has no email yet (it then gains this one, which is free because the
+ * email lookup found no owner). A phone lead with a different email is another person: merging
+ * would send this visitor's confirmation to that other address. Gaps are filled; nothing is overwritten.
+ */
+export async function findOrCreateLead(tx: Prisma.TransactionClient, input: LeadContact) {
+  let lead = input.emailNormalized
+    ? await tx.lead.findUnique({ where: { emailNormalized: input.emailNormalized } })
+    : null;
+  if (!lead && input.phoneNormalized) {
+    lead = await tx.lead.findFirst({
+      where: { phoneNormalized: input.phoneNormalized, ...(input.emailNormalized ? { emailNormalized: null } : {}) },
+      orderBy: { createdAt: "asc" },
+    });
+  }
+
+  if (!lead) {
+    return tx.lead.create({
+      data: {
+        name: input.name,
+        email: input.email,
+        emailNormalized: input.emailNormalized,
+        phone: input.phone,
+        phoneNormalized: input.phoneNormalized,
+        source: "website",
+      },
+    });
+  }
+  const fill: Prisma.LeadUpdateInput = {};
+  if (!lead.name) fill.name = input.name;
+  if (!lead.phoneNormalized && input.phoneNormalized) {
+    fill.phone = input.phone;
+    fill.phoneNormalized = input.phoneNormalized;
+  }
+  if (!lead.emailNormalized && input.emailNormalized) {
+    fill.email = input.email;
+    fill.emailNormalized = input.emailNormalized;
+  }
+  return Object.keys(fill).length > 0 ? tx.lead.update({ where: { id: lead.id }, data: fill }) : lead;
+}
+
+export function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
 async function attempt(db: PrismaClient, input: InquiryRecordInput): Promise<InquiryRecordResult> {
   return db.$transaction(async (tx) => {
     const existing = await tx.inquiry.findUnique({ where: { submissionToken: input.submissionToken } });
     if (existing) return { inquiryId: existing.id, leadId: existing.leadId, duplicate: true };
 
-    // Dedupe by normalized email, then by phone (spec §5.8). With an email given, the phone fallback
-    // only matches a lead that has no email yet (it then gains this one, which is free because the
-    // email lookup found no owner). A phone lead with a different email is another person: merging
-    // would send this visitor's confirmation to that other address.
-    let lead = input.emailNormalized
-      ? await tx.lead.findUnique({ where: { emailNormalized: input.emailNormalized } })
-      : null;
-    if (!lead && input.phoneNormalized) {
-      lead = await tx.lead.findFirst({
-        where: { phoneNormalized: input.phoneNormalized, ...(input.emailNormalized ? { emailNormalized: null } : {}) },
-        orderBy: { createdAt: "asc" },
-      });
-    }
-
-    if (!lead) {
-      lead = await tx.lead.create({
-        data: {
-          name: input.name,
-          email: input.email,
-          emailNormalized: input.emailNormalized,
-          phone: input.phone,
-          phoneNormalized: input.phoneNormalized,
-          source: "website",
-        },
-      });
-    } else {
-      // Fill gaps only; never overwrite what we already know.
-      const fill: Prisma.LeadUpdateInput = {};
-      if (!lead.name) fill.name = input.name;
-      if (!lead.phoneNormalized && input.phoneNormalized) {
-        fill.phone = input.phone;
-        fill.phoneNormalized = input.phoneNormalized;
-      }
-      if (!lead.emailNormalized && input.emailNormalized) {
-        fill.email = input.email;
-        fill.emailNormalized = input.emailNormalized;
-      }
-      if (Object.keys(fill).length > 0) lead = await tx.lead.update({ where: { id: lead.id }, data: fill });
-    }
+    const lead = await findOrCreateLead(tx, input);
 
     const type = TYPE_BY_KIND[input.kind];
     const inquiry = await tx.inquiry.create({
@@ -149,10 +160,6 @@ async function attempt(db: PrismaClient, input: InquiryRecordInput): Promise<Inq
 
     return { inquiryId: inquiry.id, leadId: lead.id, duplicate: false };
   });
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
 /**

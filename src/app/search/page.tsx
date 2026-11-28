@@ -7,13 +7,16 @@ import { ResultsHeader } from "@/components/search/ResultsHeader";
 import { resolveTileConfig, toMapPins } from "@/components/search/map-pins";
 import { SearchFilters } from "@/components/search/SearchFilters";
 import { SearchMapLoader } from "@/components/search/SearchMapLoader";
+import { SaveSearchDialog } from "@/components/search/SaveSearchDialog";
 import { SearchResults } from "@/components/search/SearchResults";
 import { SortSelect } from "@/components/search/SortSelect";
 import { ViewToggle } from "@/components/search/ViewToggle";
 import { Container } from "@/components/ui/Container";
 import { MARKETS } from "@/config/markets";
 import { hasActiveFilters, PAGE_SIZE, parseSearchParams, toQueryString, type ParsedSearch } from "@/domain/search-params";
+import { describeSearch } from "@/domain/search-summary";
 import { getEnv } from "@/server/config/env";
+import { getSigningSecret, issueFormToken } from "@/server/security/form-token";
 import { getListingService } from "@/server/listings/listing-service";
 import { resolveSearchRedirect } from "./canonical";
 
@@ -76,6 +79,11 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           <ResultsHeader total={result.total} page={result.page} totalPages={totalPages} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <SaveSearchDialog
+            query={toQueryString({ criteria: { ...parsed.criteria, page: 1 }, view: "list" })}
+            defaultName={describeSearch(parsed.criteria, MARKETS)}
+            initialToken={issueFormToken(getSigningSecret(getEnv()), new Date())}
+          />
           {tile && <ViewToggle parsed={parsed} />}
           <SortSelect parsed={parsed} />
         </div>

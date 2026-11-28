@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SITE_DEFAULTS } from "@/config/site-defaults";
 import {
   agentNotificationEmail,
+  alertConfirmationEmail,
   visitorConfirmationEmail,
   type InquiryEmailData,
 } from "@/server/email/templates";
@@ -107,5 +108,33 @@ describe("saved homes list email", () => {
     expect(visitorConfirmationEmail(saved, SITE_DEFAULTS).text).toContain(
       "Thank you — your message has been sent. Punya will get back to you soon.",
     );
+  });
+});
+
+describe("alert confirmation email", () => {
+  const msg = () =>
+    alertConfirmationEmail(
+      {
+        name: "Jordan <Lee>",
+        searchName: "Franklin\r\nBcc: x@evil",
+        frequency: "DAILY",
+        confirmUrl: "https://demo.example.app/alerts/confirm/abc.def",
+      },
+      SITE_DEFAULTS,
+    );
+
+  test("subject, absolute confirm link, and the ignore line", () => {
+    const m = msg();
+    expect(m.subject).toBe("Confirm your home alerts — Punya Homes");
+    expect(m.text).toContain("https://demo.example.app/alerts/confirm/abc.def");
+    expect(m.html).toContain('href="https://demo.example.app/alerts/confirm/abc.def"');
+    expect(m.text).toContain("If you didn't ask for this, ignore this email — you won't get any alerts.");
+    expect(m.text).toContain("Realty ONE Group Music City");
+  });
+
+  test("values are escaped and the search name cannot break lines", () => {
+    const m = msg();
+    expect(m.html).toContain("Jordan &lt;Lee&gt;");
+    expect(m.text).not.toContain("\r\nBcc");
   });
 });
