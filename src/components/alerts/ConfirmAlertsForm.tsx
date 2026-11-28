@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { confirmAlerts, type ConfirmState } from "@/app/alerts/actions";
 import { Button } from "@/components/ui/Button";
+import { InvalidLinkMessage } from "./InvalidLinkMessage";
 
 export function ConfirmAlertsForm({ token }: { token: string }) {
   const [state, formAction, pending] = useActionState<ConfirmState, FormData>(confirmAlerts, { status: "idle" });
@@ -18,16 +19,7 @@ export function ConfirmAlertsForm({ token }: { token: string }) {
       </div>
     );
   }
-  if (state.status === "invalid") {
-    return (
-      <div role="alert" className="space-y-4">
-        <p>This link is no longer valid.</p>
-        <Link href="/alerts/manage" className="underline underline-offset-4">
-          Request a new link
-        </Link>
-      </div>
-    );
-  }
+  if (state.status === "invalid") return <InvalidLinkMessage />;
 
   return (
     <form action={formAction} className="space-y-4">

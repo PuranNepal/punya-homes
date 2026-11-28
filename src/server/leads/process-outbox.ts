@@ -7,6 +7,7 @@ import type { EmailProvider } from "@/server/email/email-provider";
 import {
   agentNotificationEmail,
   alertConfirmationEmail,
+  manageLinkEmail,
   visitorConfirmationEmail,
   type InquiryEmailData,
 } from "@/server/email/templates";
@@ -107,6 +108,24 @@ async function handle(deps: ProcessOutboxDeps, event: { id: string; type: string
           },
           deps.settings,
         ),
+        idempotencyKey,
+      });
+      return { skipped: false };
+    }
+    case "email.alert_manage_link": {
+      if (!deps.email) return { skipped: true };
+      const links = requireLinks(deps);
+      const id = (event.payload as { subscriberId?: unknown } | null)?.subscriberId;
+      if (typeof id !== "string") throw new Error("outbox payload has no subscriberId");
+      const subscriber = await deps.db.alertSubscriber.findUnique({ where: { id } });
+      if (!subscriber) return { skipped: true };
+      // Signed at send time with the current version, so a link requested before a deletion is never sent after it.
+      const live = await deps.db.savedSearch.count({ where: { subscriberId: id, deletedAt: null } });
+      if (live === 0) return { skipped: true };
+      const token = signAlertToken({ kind: "manage", subscriberId: id, version: subscriber.tokenVersion }, links.secret);
+      await deps.email.send({
+        to: subscriber.email,
+        ...manageLinkEmail({ name: subscriber.name, manageUrl: siteUrl(links.site, `/alerts/manage/${token}`) }, deps.settings),
         idempotencyKey,
       });
       return { skipped: false };

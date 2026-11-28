@@ -3,6 +3,7 @@ import { SITE_DEFAULTS } from "@/config/site-defaults";
 import {
   agentNotificationEmail,
   alertConfirmationEmail,
+  manageLinkEmail,
   visitorConfirmationEmail,
   type InquiryEmailData,
 } from "@/server/email/templates";
@@ -136,5 +137,15 @@ describe("alert confirmation email", () => {
     const m = msg();
     expect(m.html).toContain("Jordan &lt;Lee&gt;");
     expect(m.text).not.toContain("\r\nBcc");
+  });
+});
+
+describe("manage link email", () => {
+  test("subject and absolute manage link", () => {
+    const m = manageLinkEmail({ name: "Jordan", manageUrl: "https://demo.example.app/alerts/manage/abc.def" }, SITE_DEFAULTS);
+    expect(m.subject).toBe("Your Punya Homes alert settings");
+    expect(m.html).toContain('href="https://demo.example.app/alerts/manage/abc.def"');
+    expect(m.text).toContain("Realty ONE Group Music City");
+    expect(m.tag).toBe("alert_manage_link");
   });
 });

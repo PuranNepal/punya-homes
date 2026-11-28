@@ -95,3 +95,30 @@ describe("alert confirmation email via the outbox", () => {
     expect(event.attempts).toBe(1);
   });
 });
+
+describe("manage link email via the outbox", () => {
+  test("sends a working manage link signed with the current version", async () => {
+    const saved = await saveSearch(db, {
+      name: "Ada Buyer",
+      email: "ada@example.com",
+      emailNormalized: "ada@example.com",
+      searchName: "Franklin",
+      query: "city=franklin",
+      frequency: "DAILY",
+      marketingConsent: false,
+      submissionToken: "t-3",
+      ipHash: null,
+    });
+    if ("limitReached" in saved) throw new Error("unexpected limit");
+    const { subscriberId } = await db.savedSearch.findUniqueOrThrow({ where: { id: saved.savedSearchId } });
+    await db.outboxEvent.deleteMany();
+    await db.outboxEvent.create({ data: { type: "email.alert_manage_link", payload: { subscriberId } } });
+
+    const { sent, email } = capture();
+    await processOutbox({ db, email, crm: new LocalCrmProvider(), settings: SITE_DEFAULTS, agentEmail: null, links, now: nowPlus() });
+    const m = sent.find((x) => x.tag === "alert_manage_link");
+    expect(m?.subject).toBe("Your Punya Homes alert settings");
+    const token = /https:\/\/demo\.example\.app\/alerts\/manage\/(\S+)/.exec(m!.text)?.[1];
+    expect(verifyAlertToken(token!, "manage", SECRET, nowPlus())).toMatchObject({ subscriberId, version: 1 });
+  });
+});

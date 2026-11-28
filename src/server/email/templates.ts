@@ -207,3 +207,19 @@ export function alertConfirmationEmail(d: AlertConfirmationData, settings: SiteS
   );
   return { subject: "Confirm your home alerts — Punya Homes", text, html, tag: "alert_confirmation" };
 }
+
+export type ManageLinkData = { name: string; manageUrl: string };
+
+/** Sent when someone asks for a link to manage their saved searches. */
+export function manageLinkEmail(d: ManageLinkData, settings: SiteSettings): Built {
+  const { text, html } = render(
+    "Your alert settings",
+    [`Hi ${sanitizeHeaderValue(d.name)},`, "Use this link to change, pause, or stop your home alerts."],
+    [],
+    null,
+    settings,
+    [{ label: "Manage your alerts", url: d.manageUrl }],
+    ["If you didn't ask for this, you can ignore this email. Nothing has changed."],
+  );
+  return { subject: "Your Punya Homes alert settings", text, html, tag: "alert_manage_link" };
+}
