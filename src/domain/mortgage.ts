@@ -84,7 +84,8 @@ export function calculateMortgage(input: MortgageInput): MortgageBreakdown {
   const loan = Math.max(0, input.price - downAmount);
   const n = Math.round(input.termYears * 12);
   const r = input.ratePercent / 100 / 12;
-  const pi = loan === 0 ? 0 : r === 0 ? loan / n : (loan * r) / (1 - Math.pow(1 + r, -n));
+  // 1 - (1 + r)^-n, computed with expm1/log1p so a tiny positive rate never divides by zero.
+  const pi = loan === 0 ? 0 : r === 0 ? loan / n : (loan * r) / -Math.expm1(-n * Math.log1p(r));
 
   const tax = input.propertyTax.mode === "percent" ? (input.price * input.propertyTax.value) / 100 / 12 : input.propertyTax.value / 12;
   const miApplies = loan > 0 && downPercent < MORTGAGE_INSURANCE_THRESHOLD_PERCENT;

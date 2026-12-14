@@ -15,7 +15,7 @@
 | All lead forms, consent capture, spam protection | Production email provider (D3) |
 | Local CRM: leads, status, notes, tasks, showings | External CRM such as Follow Up Boss (account and API access) |
 | Saved homes (on device), saved searches with email manage links | Real alert emails (email provider + consent text approval) |
-| Simulated property alerts (to Mailpit) | Hosting and production database (D1; may cost money) |
+| Simulated property alerts (dev emails viewable at `/dev/mail`) | Hosting and production database (D1; may cost money) |
 | Admin interface | Domain name purchase |
 | Compliance components with placeholder config | Brokerage phone, legal text, privacy policy (broker or attorney) |
 | Tests, docs, deployment instructions | Public launch (broker approval + checklist) |
@@ -23,7 +23,7 @@
 
 ## 2. Phases
 
-The build follows the phase order in the design spec ([§5.14](docs/superpowers/specs/2026-11-21-punya-homes-website-design.md)), which replaced the original Phase 0 outline (Docker, Mailpit and buyer accounts are no longer part of the design). Each phase has its own detailed plan in [docs/superpowers/plans/](docs/superpowers/plans/), and each needs the owner's approval before it starts.
+The build follows the phase order in the design spec ([§5.14](docs/superpowers/specs/2026-11-21-punya-homes-website-design.md)), which replaced the original Phase 0 outline (Docker, Mailpit and buyer accounts are no longer part of the design). Each phase gets its own detailed plan in [docs/superpowers/plans/](docs/superpowers/plans/) before it starts, and each needs the owner's approval before it starts.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -43,10 +43,10 @@ The build follows the phase order in the design spec ([§5.14](docs/superpowers/
 | Service | Needed in | Cost assumption | Status |
 |---|---|---|---|
 | npm packages (Next.js, Prisma, Auth.js, Zod, Tailwind, Vitest, Playwright) | Phase 1+ | Free, open source | OK to use |
-| Docker (Postgres, Mailpit images) | Phase 1+ | Free | Installed |
+| Local Postgres via `prisma dev` (no Docker) | Phase 1+ | Free | In use |
 | Map tiles (MapTiler, Stadia, Mapbox, etc.) | Phase 3 (optional) | Free tier possible; check terms | **D2** |
 | Hosting + managed Postgres | Phase 8 | Free or low-cost tier possible | **D1** |
-| Transactional email | Phase 9 (dev uses Mailpit) | Free tier possible | **D3** |
+| Transactional email | Phase 9 (dev writes emails to `.dev-mail`) | Free tier possible | **D3** |
 | Cloudflare Turnstile (optional anti-spam) | Phase 4+ | Free | **D7** |
 | IDX vendor | Phase 9 | Usually paid | **D5** |
 | CRM (Follow Up Boss or brokerage CRM) | Optional | Paid | **D6** |

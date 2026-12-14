@@ -39,6 +39,8 @@ describe("legal placeholder pages", () => {
       expect(text.toLowerCase()).toContain(phrase.toLowerCase());
     }
     expect(screen.getAllByRole("link").some((a) => a.getAttribute("href") === "/contact")).toBe(true);
+    // Nothing in the code sends data to the brokerage; only the agent is emailed.
+    expect(text).not.toMatch(/shared with Punya Nepal and the brokerage/i);
   });
 
   test("fair housing shows the configured statement", async () => {
@@ -50,6 +52,8 @@ describe("legal placeholder pages", () => {
     const { container } = render(await AccessibilityPage());
     expect(container.textContent).toContain("designed with WCAG 2.2 AA in mind");
     expect(container.textContent).not.toMatch(/conforms|compliant/i);
+    // The accessibility audit (checklist C5) is still open, so features are described as intent, not fact.
+    expect(container.textContent).not.toMatch(/it can be used with a keyboard/i);
     expect(screen.getAllByRole("link").some((a) => a.getAttribute("href") === "/contact")).toBe(true);
   });
 });

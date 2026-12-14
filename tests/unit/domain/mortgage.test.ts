@@ -25,6 +25,24 @@ describe("calculateMortgage", () => {
     expect(calculateMortgage(base({ termYears: 15 })).principalAndInterest).toBe(2531.57);
   });
 
+  test("every output stays finite at the edges of valid input", () => {
+    const base = { ...MORTGAGE_DEFAULTS };
+    const cases = [
+      { ...base, ratePercent: 0.0000000000001 },
+      { ...base, ratePercent: 1e-9 },
+      { ...base, ratePercent: 30 },
+      { ...base, price: 100_000_000 },
+      { ...base, termYears: 1 },
+      { ...base, termYears: 40 },
+    ];
+    for (const input of cases) {
+      const out = calculateMortgage(input);
+      for (const v of Object.values(out)) if (typeof v === "number") expect(Number.isFinite(v)).toBe(true);
+    }
+    // A near-zero rate behaves like 0%: 320,000 over 360 months.
+    expect(calculateMortgage(cases[0]).principalAndInterest).toBeCloseTo(888.89, 2);
+  });
+
   test("0% interest divides the loan evenly", () => {
     const r = calculateMortgage(base({ price: 360_000, down: { mode: "amount", value: 0 }, ratePercent: 0 }));
     expect(r.principalAndInterest).toBe(1000);

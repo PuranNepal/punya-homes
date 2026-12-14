@@ -25,7 +25,7 @@ export const PRIVACY_SECTIONS: ContentSection[] = [
   {
     heading: "How we use it",
     body: [
-      "We use what you send to reply to you, to arrange showings you ask for, and to email the alerts you confirmed. Your information is shared with Punya Nepal and the brokerage.",
+      "We use what you send to reply to you, to arrange showings you ask for, and to email the alerts you confirmed. Your information goes to Punya Nepal, who works with Realty ONE Group Music City.",
       "This section will name the email and customer-relationship services used to process your information once they are chosen.",
     ],
   },
@@ -85,7 +85,7 @@ export const ACCESSIBILITY_SECTIONS: ContentSection[] = [
   {
     heading: "Our goal",
     body: [
-      "We want everyone to be able to use this site. It is designed with WCAG 2.2 AA in mind: it can be used with a keyboard, images have text descriptions, forms have labels, and colors are chosen for readable contrast.",
+      "We want everyone to be able to use this site. It is designed with WCAG 2.2 AA in mind: it is built to work with a keyboard, with text descriptions for images, labels on forms, and colors chosen for readable contrast.",
     ],
   },
   {
