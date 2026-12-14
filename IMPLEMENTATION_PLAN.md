@@ -23,72 +23,20 @@
 
 ## 2. Phases
 
-### Phase 0: Planning ✅ (this delivery)
-Context, architecture, IDX plan, compliance checklist, CLAUDE.md.
+The build follows the phase order in the design spec ([§5.14](docs/superpowers/specs/2026-11-21-punya-homes-website-design.md)), which replaced the original Phase 0 outline (Docker, Mailpit and buyer accounts are no longer part of the design). Each phase has its own detailed plan in [docs/superpowers/plans/](docs/superpowers/plans/), and each needs the owner's approval before it starts.
 
-### Phase 1: Foundation
-- Scaffold Next.js + TypeScript (strict) + Tailwind + ESLint + Prettier.
-- Docker Compose: Postgres + Mailpit. `.env.example` with no secrets.
-- Zod-validated config module; `APP_MODE` / `PUBLIC_ACCESS` guard; private-mode gate, `noindex`, and demo banner.
-- Base layout: header, footer, and `<BrokerageIdentification/>` driven by config (placeholders flagged "TO CONFIRM").
-- Vitest + Playwright setup; CI workflow (lint, typecheck, test).
-- **Done when:** the app runs locally behind the private gate, the guard tests pass, and the footer shows the brokerage block.
-
-### Phase 2: Property data layer
-- Domain types; `PropertyDataProvider` interface; factory.
-- `DemoListing` Prisma models; seed of 120 fictional listings across target markets, with generated placeholder images.
-- `MockPropertyProvider` with filtering, sort, pagination, simulated latency and errors, and a mock widget mode.
-- Provider contract test suite. `ApiIdxProvider` and `WidgetIdxProvider` skeletons that throw `NotConfigured`.
-- Listing service: field restrictions, attribution injection, cache hooks.
-- **Done when:** contract tests pass for the mock provider and no UI code imports seed data.
-
-### Phase 3: Search and listing pages
-- Home page: hero, market quick links, featured listings, and calls to action.
-- Search page: filters (location, price, beds, baths, type, sqft, year, status), URL-synced state, sort, pagination, empty and error states.
-- Listing detail page: gallery, facts, description, features, attribution, disclaimer, "Request info" and "Schedule a showing" calls to action.
-- Market pages generated from market config.
-- Map view behind the `MapProvider` interface (a placeholder until D2 is decided).
-- Widget-mode layout path tested with the mock widget.
-- **Done when:** the E2E flow search → detail works, plus accessibility checks (axe) on key pages.
-
-### Phase 4: Lead capture and local CRM
-- Forms: Contact, Showing request, Property info, Ask a question, Buyer consultation, Alert request.
-- Server actions with Zod, honeypot, timing check, rate limit; consent checkboxes (unchecked by default) saved as a `ConsentRecord`.
-- `Lead`, `Inquiry`, `ShowingRequest`, `Activity`, `FollowUpTask` models; `CrmProvider` + `LocalCrmProvider` + outbox.
-- Agent notification email and visitor confirmation email (to Mailpit in dev).
-- **Done when:** each form creates the correct records; spam and rate-limit tests pass; nothing is lost if sync fails.
-
-### Phase 5: Buyer accounts
-- No buyer accounts (design §4.2): saved searches confirmed by email, managed through secure links.
-- Favorites, saved searches, and alert preferences; an "unavailable listing" state.
-- Simulated alert job (manual trigger plus scheduled in dev) that sends to Mailpit only.
-- Account self-service: view and export my data, delete my account.
-- **Done when:** E2E sign in → favorite → saved search → alert email appears in Mailpit.
-
-### Phase 6: Admin interface
-- `/admin` with server-enforced `ADMIN` role.
-- Leads list with filters, lead detail (inquiries, activity, notes, tasks, showings), status changes.
-- Demo listing management (dev only); site and compliance settings editor; data deletion request handling; audit log.
-- **Done when:** the admin E2E flow works and non-admins are blocked server-side (tested).
-
-### Phase 7: Hardening and documentation
-- Security headers and CSP; dependency audit; rate limits on auth.
-- Privacy policy, terms, fair housing, and accessibility statement pages, with placeholder text marked **"Requires broker/legal review."**
-- SEO: metadata, sitemap (disabled while private), structured data (only where accurate).
-- Performance pass; full test run.
-- Docs: `docs/SETUP.md`, `docs/DEPLOYMENT.md`, `docs/LAUNCH_CHECKLIST.md`.
-- **Done when:** all tests are green and the docs let a new developer run it from scratch.
-
-### Phase 8: Private staging (needs approval: D1)
-- Deploy to the chosen host with `APP_MODE=development` and `PUBLIC_ACCESS=private`.
-- Managed Postgres; secrets in the host's secret store.
-- Share the password-protected preview with the owner and broker for review.
-
-### Phase 9: IDX integration (needs authorization)
-- Follow [IDX_INTEGRATION.md §5](IDX_INTEGRATION.md). Choose a production email provider and, optionally, a CRM adapter.
-
-### Phase 10: Launch (needs broker approval)
-- Complete [COMPLIANCE_CHECKLIST.md](COMPLIANCE_CHECKLIST.md). Connect the domain, set HTTPS, set `PUBLIC_ACCESS=public` and `LAUNCH_APPROVED=true`, turn on monitoring.
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Planning docs | ✅ Done |
+| 1 | Setup, design system, navigation, homepage (with the provider interface and a minimal mock) | ✅ Done |
+| 2 | Mock property database and search: 120-listing seed, mock provider, contract tests, search, filters, map/list, market pages | ✅ Done |
+| 3 | Property details and inquiry forms: details page, contact panel, similar homes, all forms, lead storage, local CRM and outbox, notification emails | ✅ Done |
+| 4 | Saved homes and saved searches: favorites on the device, `/saved`, save search with email confirmation, alert job, manage and unsubscribe links, deletion request (no buyer accounts) | ✅ Done |
+| 5 | Mortgage calculator and agent profile: calculator, About, Buy a Home, legal placeholder pages (Contact was finished in Phase 3) | ✅ Done |
+| 6 | Admin dashboard: admin sign-in, leads, showings, settings, data requests, dev tools | Not started |
+| 7 | IDX readiness: `authorized_idx` skeletons (API and widget), mock widget mode, capability-driven UI checks, activation guide | Not started |
+| 8 | Testing, security review, private staging: headers and CSP, dependency audit, accessibility pass, deployment docs, launch checklist. Staging only after the host is approved (D1) | Not started |
+| 9 | Production integration and launch, only after the approvals in [COMPLIANCE_CHECKLIST.md](COMPLIANCE_CHECKLIST.md) | Not started |
 
 ## 3. External services and dependencies
 

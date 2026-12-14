@@ -51,14 +51,14 @@ Primary reference to review: the TREC rules on advertising, which we believe are
 | C3 | No "steering" content, for example neighborhood descriptions referring to demographics. School data, if shown, comes from neutral sources with links. | ☐ | |
 | C4 | Images and marketing reviewed for fair housing issues | ☐ | |
 | C5 | Accessibility: WCAG 2.2 AA target, keyboard navigation, alt text, contrast, form labels; automated axe checks plus a manual review | ☐ | |
-| C6 | Accessibility statement with a contact method | ☐ | |
+| C6 | Accessibility statement with a contact method | ☐ | Draft at `/accessibility`, marked "Requires broker/legal review" |
 
 ## D. Privacy, consent, and communications
 
 | # | Item | Status | Verified by / date |
 |---|---|---|---|
-| D1 | Privacy policy reviewed by broker or attorney; describes data collected, use, sharing (CRM, email provider), retention, and deletion | ☐ | |
-| D2 | Terms of use reviewed | ☐ | |
+| D1 | Privacy policy reviewed by broker or attorney; describes data collected, use, sharing (CRM, email provider), retention, and deletion | ☐ | Draft at `/privacy`, marked "Requires broker/legal review"; sharing and retention sections still to be written |
+| D2 | Terms of use reviewed | ☐ | Draft at `/terms`, marked "Requires broker/legal review" |
 | D3 | Forms collect only necessary data | ◐ (by design) | |
 | D4 | Marketing consent is opt-in, unchecked by default, and recorded with the consent-text version and a timestamp | ◐ (by design) | |
 | D5 | Commercial email complies with CAN-SPAM (identification, physical address, working unsubscribe) | ☐ | |

@@ -78,6 +78,19 @@ On such a server `/dev/mail` is a 404 and the file email provider is off by defa
 - **Alert emails are off in production** until an email provider is chosen (decision D3): with `EMAIL_PROVIDER=none` nothing is sent.
 - `SITE_URL` sets the address used in email links (default `http://localhost:3000`). A production server will not start without it.
 
+## Pages with placeholder copy
+
+These pages carry a visible notice in every mode until their wording is approved:
+
+| Page | Notice | Waiting on |
+|---|---|---|
+| `/privacy`, `/terms`, `/fair-housing`, `/accessibility` | Requires broker/legal review | Broker or attorney review (checklist C6, D1, D2) |
+| `/buy` | Placeholder copy — requires owner and broker review | Owner and broker review |
+
+`/about` shows `[TO CONFIRM: …]` markers for the introduction and portrait in development only, and nothing in their place in production. They fill in from `about.introduction`, `about.portraitUrl` and `about.portraitAlt` in `src/config/site-defaults.ts` (decision D13). The portrait must be a local image under `public/`. Page copy lives in `src/content/legal.ts`.
+
+The mortgage calculator's starting values (a 6.5% rate, 0.7% property tax, $1,800 insurance) are examples only and are labeled that way. They are set in `MORTGAGE_DEFAULTS` in `src/domain/mortgage.ts`.
+
 ## What the banners mean
 
 | Banner | Meaning |
