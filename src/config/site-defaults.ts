@@ -21,6 +21,13 @@ export type SiteSettings = {
     whyPunyaIntro: string | null;
     consultationText: string;
   };
+  /** About Punya page. Null until the owner supplies them (decision D13); never invented. */
+  about: {
+    introduction: string | null;
+    /** A local image path under /public, e.g. "/punya-portrait.jpg" (remote hosts need next.config images). */
+    portraitUrl: string | null;
+    portraitAlt: string | null;
+  };
   markets: Market[];
 };
 
@@ -47,5 +54,6 @@ export const SITE_DEFAULTS: SiteSettings = {
     consultationText:
       "Thinking about buying a home in Middle Tennessee? Reach out to Punya to talk through your goals, budget, and next steps.",
   },
+  about: { introduction: null, portraitUrl: null, portraitAlt: null },
   markets: MARKETS,
 };
