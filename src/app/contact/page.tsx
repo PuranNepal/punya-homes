@@ -8,7 +8,10 @@ import { getEnv } from "@/server/config/env";
 import { getSigningSecret, issueFormToken } from "@/server/security/form-token";
 import { getSiteSettings } from "@/server/settings/site-settings";
 
-export const metadata: Metadata = { title: "Contact Punya | Punya Homes" };
+export const metadata: Metadata = {
+  title: "Contact Punya | Punya Homes",
+  description: "Send Punya Nepal a message or request a buyer consultation.",
+};
 
 const TABS: FormTab[] = [
   { id: "contact", label: "Send a Message", kind: "contact" },
