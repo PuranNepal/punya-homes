@@ -1,6 +1,13 @@
 // Pure module (no `server-only`): imported by the admin page and by integration tests.
 import { z } from "zod";
-import { InquiryType, LeadStatus, type Prisma, type PrismaClient } from "@/generated/prisma/client";
+import {
+  type AlertFrequency,
+  InquiryType,
+  LeadStatus,
+  type Prisma,
+  type PrismaClient,
+  type ShowingStatus,
+} from "@/generated/prisma/client";
 import { todayInChicago } from "@/domain/inquiry";
 import { MARKETS } from "@/config/markets";
 
@@ -34,7 +41,7 @@ export type LeadRow = {
 type Params = Record<string, string | string[] | undefined>;
 
 /** Parses a YYYY-MM-DD string into its parts, or null when it is not a real calendar date. */
-function parseYmd(value: string): { y: number; m: number; d: number } | null {
+export function parseYmd(value: string): { y: number; m: number; d: number } | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return null;
   const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -174,4 +181,113 @@ export async function listLeads(
     city: l.inquiries.map((i) => snapshotCity(i.listingSnapshot)).find((c) => c !== null) ?? null,
   }));
   return { rows, total, page, pageCount };
+}
+
+export type LeadDetail = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  status: LeadStatus;
+  source: string;
+  createdAt: Date;
+  inquiries: {
+    id: string;
+    type: InquiryType;
+    message: string | null;
+    preferences: Prisma.JsonValue | null;
+    savedListings: Prisma.JsonValue | null;
+    listingId: string | null;
+    listingSnapshot: Prisma.JsonValue | null;
+    createdAt: Date;
+    showing: { id: string; status: ShowingStatus; preferredDate: string; preferredTime: string } | null;
+  }[];
+  consents: { id: string; kind: string; granted: boolean; textVersion: string; createdAt: Date; withdrawnAt: Date | null }[];
+  activities: { id: string; kind: string; summary: string; actor: string | null; createdAt: Date }[];
+  tasks: { id: string; title: string; dueDate: string | null; completedAt: Date | null; createdBy: string }[];
+  savedSearches: { name: string; frequency: AlertFrequency; confirmed: boolean; paused: boolean }[];
+};
+
+/** Open tasks first (by due date, undated last), then completed ones (most recently done first). */
+function sortTasks<T extends { dueDate: string | null; completedAt: Date | null }>(tasks: T[]): T[] {
+  const open = tasks
+    .filter((t) => t.completedAt === null)
+    .sort((a, b) => (a.dueDate ?? "9999-99-99").localeCompare(b.dueDate ?? "9999-99-99"));
+  const done = tasks
+    .filter((t) => t.completedAt !== null)
+    .sort((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
+  return [...open, ...done];
+}
+
+export async function getLeadDetail(db: PrismaClient, id: string): Promise<LeadDetail | null> {
+  const lead = await db.lead.findUnique({
+    where: { id },
+    include: {
+      inquiries: { orderBy: { createdAt: "desc" }, include: { showing: true } },
+      consents: { orderBy: { createdAt: "desc" } },
+      activities: { orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
+      tasks: true,
+    },
+  });
+  if (!lead) return null;
+  const subscriberFilters: Prisma.AlertSubscriberWhereInput[] = [{ leadId: lead.id }];
+  if (lead.emailNormalized) subscriberFilters.push({ emailNormalized: lead.emailNormalized });
+  const subscribers = await db.alertSubscriber.findMany({
+    where: { OR: subscriberFilters },
+    include: { searches: { where: { deletedAt: null }, orderBy: { createdAt: "asc" } } },
+  });
+  return {
+    id: lead.id,
+    name: lead.name,
+    email: lead.email,
+    phone: lead.phone,
+    status: lead.status,
+    source: lead.source,
+    createdAt: lead.createdAt,
+    inquiries: lead.inquiries.map((i) => ({
+      id: i.id,
+      type: i.type,
+      message: i.message,
+      preferences: i.preferences,
+      savedListings: i.savedListings,
+      listingId: i.listingId,
+      listingSnapshot: i.listingSnapshot,
+      createdAt: i.createdAt,
+      showing: i.showing
+        ? { id: i.showing.id, status: i.showing.status, preferredDate: i.showing.preferredDate, preferredTime: i.showing.preferredTime }
+        : null,
+    })),
+    consents: lead.consents.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      granted: c.granted,
+      textVersion: c.textVersion,
+      createdAt: c.createdAt,
+      withdrawnAt: c.withdrawnAt,
+    })),
+    activities: lead.activities.map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      summary: a.summary,
+      actor: a.actor,
+      createdAt: a.createdAt,
+    })),
+    tasks: sortTasks(
+      lead.tasks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        dueDate: t.dueDate,
+        completedAt: t.completedAt,
+        createdBy: t.createdBy,
+      })),
+    ),
+    savedSearches: subscribers.flatMap((s) =>
+      s.searches.map((q) => ({
+        name: q.name,
+        frequency: q.frequency,
+        confirmed: q.confirmedAt !== null,
+        paused: q.pausedAt !== null,
+      })),
+    ),
+  };
 }
