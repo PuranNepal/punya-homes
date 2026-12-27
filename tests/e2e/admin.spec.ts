@@ -92,10 +92,13 @@ test("sign in, work a lead, sign out, link reuse fails", async ({ page }, info) 
   // The request is in the showings list (oldest preferred dates first, so page through).
   await page.getByRole("link", { name: "Showings", exact: true }).click();
   const leadLink = page.getByRole("link", { name });
+  await expect(page.getByText(/^Page 1 of \d+$/)).toBeVisible();
   for (let i = 0; i < 20 && (await leadLink.count()) === 0; i++) {
     const next = page.getByRole("link", { name: "Next", exact: true });
     if ((await next.count()) === 0) break;
     await next.click();
+    // Wait for the next page to render before checking it, so a click never reads the old page.
+    await expect(page.getByText(new RegExp(`^Page ${i + 2} of \\d+$`))).toBeVisible();
   }
   await expect(leadLink).toBeVisible();
 

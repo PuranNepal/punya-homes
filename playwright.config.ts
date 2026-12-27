@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "tests/e2e",
+  // Empties .dev-mail/ first so /dev/mail stays fast enough for the tests that wait on it.
+  globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
   retries: 0,
   use: { baseURL: "http://localhost:3000" },
