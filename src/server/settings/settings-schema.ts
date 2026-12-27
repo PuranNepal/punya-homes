@@ -3,14 +3,7 @@ import { z } from "zod";
 import { MARKETS, type Market } from "@/config/markets";
 import type { SiteSettings } from "@/config/site-defaults";
 
-/** Fields whose edits need broker approval. The admin form shows a note beside them. */
-export const COMPLIANCE_FIELDS = [
-  "agentLicensedName",
-  "brokerageName",
-  "brokeragePhone",
-  "idxDisclaimerText",
-  "fairHousingStatement",
-] as const;
+export { COMPLIANCE_FIELDS } from "@/domain/settings-fields";
 
 const MARKET_SLUGS = MARKETS.map((m) => m.slug);
 
@@ -31,7 +24,10 @@ const nullable = (inner: z.ZodType<string>) =>
 const optionalText = (max: number) => nullable(z.string().max(max, `Use at most ${max} characters.`));
 
 const phone = nullable(
-  z.string().regex(/^[0-9()+\-.\s]{7,30}$/, "Enter a phone number such as (615) 555-0100."),
+  z
+    .string()
+    .regex(/^[0-9()+\-.\s]{7,30}$/, "Enter a phone number such as (615) 555-0100.")
+    .refine((v) => v.replace(/\D/g, "").length >= 7, "Enter a phone number such as (615) 555-0100."),
 );
 
 export const editableSettingsSchema = z
@@ -46,13 +42,14 @@ export const editableSettingsSchema = z
     consultationText: required(500),
     brokeragePhone: phone,
     agentPhone: phone,
-    agentEmail: nullable(z.email("Enter a valid email address.")),
+    agentEmail: nullable(z.email("Enter a valid email address.").max(254, "Use at most 254 characters.")),
     idxDisclaimerText: optionalText(4000),
     whyPunyaIntro: optionalText(1000),
     aboutIntroduction: optionalText(4000),
     portraitUrl: nullable(
       z
         .string()
+        .max(200, "Use at most 200 characters.")
         .regex(
           /^\/(?!\/)[\w\-./]+\.(jpg|jpeg|png|webp)$/,
           "Use a local image path such as /punya-portrait.jpg (jpg, png or webp).",

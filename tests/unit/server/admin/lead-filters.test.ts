@@ -42,6 +42,12 @@ describe("parseLeadFilters", () => {
     ["followUp", { followUp: "soon" }],
     ["q", { q: "x".repeat(500) }],
     ["q", { q: "   " }],
+    ["to", { to: "9999-12-31" }],
+    ["to", { to: "2999-12-31" }],
+    ["from", { from: "0000-01-01" }],
+    ["from", { from: "1899-12-31" }],
+    ["q", { q: "\u0000" }],
+    ["q", { q: " \u0000\u0007 " }],
   ])("a bad %s is dropped and the valid fields survive", (key, bad) => {
     const parsed = parseLeadFilters({ ...bad, status: key === "status" ? "FOO" : "CLOSED", city: key === "city" ? "x" : "franklin" });
     expect(parsed[key as "q"]).toBeUndefined();
@@ -52,6 +58,20 @@ describe("parseLeadFilters", () => {
 
   test.each(["-1", "0", "abc", "1.5", "99999999999999999999", ""])("page=%s falls back to 1", (page) => {
     expect(parseLeadFilters({ page, status: "NEW" })).toEqual({ status: "NEW", page: 1 });
+  });
+
+  test("control characters are stripped from q", () => {
+    expect(parseLeadFilters({ q: "a\u0000b\u001f" }).q).toBe("ab");
+  });
+
+  test("a date at the edge of the accepted range still works end to end", () => {
+    expect(parseLeadFilters({ to: "2900-12-31" }).to).toBe("2900-12-31");
+    expect(() => chicagoDayStart(nextDay("2900-12-31"))).not.toThrow();
+  });
+
+  test("chicagoDayStart never throws, even for junk", () => {
+    expect(() => chicagoDayStart("not a date")).not.toThrow();
+    expect(() => chicagoDayStart("9999-12-31")).not.toThrow();
   });
 
   test("an array value takes the first entry", () => {

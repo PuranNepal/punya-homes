@@ -4,7 +4,8 @@ import { useActionState, type ReactNode } from "react";
 import type { SaveSettingsState } from "@/app/admin/(protected)/settings/actions";
 import { Button } from "@/components/ui/Button";
 import { MARKETS } from "@/config/markets";
-import { COMPLIANCE_FIELDS, type EditableSettings } from "@/server/settings/settings-schema";
+import { COMPLIANCE_FIELDS } from "@/domain/settings-fields";
+import type { EditableSettings } from "@/server/settings/settings-schema";
 
 type FieldName = keyof EditableSettings;
 type Values = Partial<Record<FieldName, string | string[]>>;

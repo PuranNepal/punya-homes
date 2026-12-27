@@ -40,11 +40,16 @@ export type LeadRow = {
 
 type Params = Record<string, string | string[] | undefined>;
 
+// Dates outside this range are treated as junk (and day-after maths stays inside the valid range).
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2900;
+
 /** Parses a YYYY-MM-DD string into its parts, or null when it is not a real calendar date. */
 export function parseYmd(value: string): { y: number; m: number; d: number } | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return null;
   const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (y < MIN_YEAR || y > MAX_YEAR) return null;
   const check = new Date(Date.UTC(y, m - 1, d));
   if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return null;
   return { y, m, d };
@@ -62,7 +67,8 @@ const CHICAGO_HOUR = new Intl.DateTimeFormat("en-US", {
  */
 export function chicagoDayStart(ymd: string): Date {
   const p = parseYmd(ymd);
-  if (!p) throw new RangeError(`Not a calendar date: ${ymd}`);
+  // Callers validate with parseYmd first; a filter must never throw, so fall back to the epoch.
+  if (!p) return new Date(0);
   for (const offsetHours of [5, 6]) {
     const t = new Date(Date.UTC(p.y, p.m - 1, p.d, offsetHours));
     if (todayInChicago(t) === ymd && Number(CHICAGO_HOUR.format(t)) === 0) return t;
@@ -78,7 +84,11 @@ export function nextDay(ymd: string): string {
   return new Date(Date.UTC(p.y, p.m - 1, p.d + 1)).toISOString().slice(0, 10);
 }
 
-const qSchema = z.string().trim().min(1).max(100);
+/** Control characters (including NUL, which Postgres rejects) are removed before the length checks. */
+const qSchema = z
+  .string()
+  .transform((v) => v.replace(/[\u0000-\u001f\u007f]/g, ""))
+  .pipe(z.string().trim().min(1).max(100));
 const dateSchema = z.string().refine((v) => parseYmd(v) !== null);
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -189,6 +199,8 @@ export type LeadDetail = {
   email: string | null;
   phone: string | null;
   status: LeadStatus;
+  /** True once the person's information was deleted on request. */
+  deleted: boolean;
   source: string;
   createdAt: Date;
   inquiries: {
@@ -242,6 +254,7 @@ export async function getLeadDetail(db: PrismaClient, id: string): Promise<LeadD
     email: lead.email,
     phone: lead.phone,
     status: lead.status,
+    deleted: lead.activities.some((a) => a.kind === "deleted"),
     source: lead.source,
     createdAt: lead.createdAt,
     inquiries: lead.inquiries.map((i) => ({

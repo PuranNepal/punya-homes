@@ -151,4 +151,11 @@ describe("listLeads", () => {
     const f = parseLeadFilters({ status: "FOO", page: "-1", from: "2026-13-40", q: "x".repeat(500), city: "nowhere" });
     expect((await listLeads(db, f)).total).toBe(1);
   });
+
+  test("control characters, NUL and out-of-range dates do not fail the query", async () => {
+    await seed({ name: "Ada Fictional", email: "ada@example.test" });
+    const f = parseLeadFilters({ q: "a\u0000b", to: "9999-12-31", from: "0000-01-01" });
+    expect((await listLeads(db, f)).total).toBe(0);
+    expect((await listLeads(db, parseLeadFilters({ q: "\u0000", to: "9999-12-31" }))).total).toBe(1);
+  });
 });

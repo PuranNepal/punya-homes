@@ -60,6 +60,17 @@ describe("editable settings schema", () => {
     expect(ok.brokeragePhone).toBe("(615) 555-0100");
   });
 
+  test("a 10,000-character agentEmail or portraitUrl fails", () => {
+    expect(fieldErrors({ ...valid(), agentEmail: `${"a".repeat(10_000)}@example.test` })).toEqual(["agentEmail"]);
+    expect(fieldErrors({ ...valid(), portraitUrl: `/${"a".repeat(10_000)}.jpg` })).toEqual(["portraitUrl"]);
+  });
+
+  test("a digit-free phone is rejected for both phone fields; a normal one passes", () => {
+    expect(fieldErrors({ ...valid(), brokeragePhone: "-------" })).toEqual(["brokeragePhone"]);
+    expect(fieldErrors({ ...valid(), agentPhone: "() () ()" })).toEqual(["agentPhone"]);
+    expect(editableSettingsSchema.safeParse({ ...valid(), brokeragePhone: "615.555.0100" }).success).toBe(true);
+  });
+
   test("unknown or empty service areas fail; duplicates collapse", () => {
     expect(fieldErrors({ ...valid(), serviceAreaSlugs: [], featuredSlugs: [] })).toEqual(["serviceAreaSlugs"]);
     expect(fieldErrors({ ...valid(), serviceAreaSlugs: ["atlantis"], featuredSlugs: [] })).toEqual(["serviceAreaSlugs"]);

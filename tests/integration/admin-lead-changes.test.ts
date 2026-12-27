@@ -183,3 +183,17 @@ describe("getLeadDetail", () => {
     expect(detail?.tasks.map((t) => t.title)).toEqual(["Sooner", "Later", "Undated", "Done"]);
   });
 });
+
+describe("anonymized leads", () => {
+  const MSG = "This person's information was deleted. Notes and tasks can't be added.";
+
+  test("notes and tasks are rejected and nothing is written", async () => {
+    const id = await seedLead();
+    await db.activity.create({ data: { leadId: id, kind: "deleted", summary: "Personal information deleted on request", actor: ACTOR } });
+    const before = await db.activity.count({ where: { leadId: id } });
+    expect(await addLeadNote(db, ACTOR, id, "Hello", NOW)).toEqual({ ok: false, error: MSG });
+    expect(await addFollowUpTask(db, ACTOR, id, { title: "Call" }, NOW)).toEqual({ ok: false, error: MSG });
+    expect(await db.activity.count({ where: { leadId: id } })).toBe(before);
+    expect(await db.followUpTask.count({ where: { leadId: id } })).toBe(0);
+  });
+});

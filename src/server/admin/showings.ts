@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { ShowingStatus, type Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { SHOWING_STATUS_LABEL } from "@/domain/admin-labels";
-import { type ChangeResult, validateNoteBody } from "./lead-changes";
+import { ANONYMIZED_LEAD_ERROR, type ChangeResult, isAnonymizedLead, validateNoteBody } from "./lead-changes";
 
 export const SHOWING_PAGE_SIZE = 25;
 
@@ -21,6 +21,8 @@ export type ShowingRow = {
 
 export type ShowingDetail = ShowingRow & {
   message: string | null;
+  /** True once the person's information was deleted on request. */
+  leadDeleted: boolean;
   notes: { id: string; summary: string; actor: string | null; createdAt: Date }[];
 };
 
@@ -92,6 +94,7 @@ export async function getShowingDetail(db: PrismaClient, id: string): Promise<Sh
   return {
     ...toRow(s),
     message: s.inquiry.message,
+    leadDeleted: await isAnonymizedLead(db, s.inquiry.lead.id),
     notes: s.activities.map((a) => ({ id: a.id, summary: a.summary, actor: a.actor, createdAt: a.createdAt })),
   };
 }
@@ -148,6 +151,7 @@ export async function addShowingNote(
   return db.$transaction(async (tx) => {
     const showing = await tx.showingRequest.findUnique({ where: { id }, select: { inquiry: { select: { leadId: true } } } });
     if (!showing) return { ok: false, error: "That showing request no longer exists." } as const;
+    if (await isAnonymizedLead(tx, showing.inquiry.leadId)) return { ok: false, error: ANONYMIZED_LEAD_ERROR } as const;
     await tx.activity.create({
       data: {
         leadId: showing.inquiry.leadId,

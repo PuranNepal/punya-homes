@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { NoteForm } from "@/components/admin/NoteForm";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
+import { isValidRecordId } from "@/domain/admin-ids";
 import { SHOWING_STATUS_LABEL } from "@/domain/admin-labels";
 import { formatPreferredDate } from "@/domain/showing-format";
 import { ShowingStatus } from "@/generated/prisma/client";
+import { ANONYMIZED_LEAD_ERROR } from "@/server/admin/lead-changes";
 import { requireAdmin } from "@/server/admin/session";
 import { getShowingDetail } from "@/server/admin/showings";
 import { getDb } from "@/server/db/client";
@@ -21,6 +23,7 @@ const STATUS_OPTIONS = Object.values(ShowingStatus).map((s) => ({ value: s, labe
 export default async function AdminShowingDetailPage({ params }: PageProps<"/admin/showings/[id]">) {
   await requireAdmin();
   const { id } = await params;
+  if (!isValidRecordId(id)) notFound();
   const showing = await getShowingDetail(getDb(), id);
   if (!showing) notFound();
 
@@ -75,7 +78,11 @@ export default async function AdminShowingDetailPage({ params }: PageProps<"/adm
       <section className="mt-8">
         <h2 className="font-serif text-xl text-navy-900">Notes</h2>
         <div className="mt-3">
-          <NoteForm action={addShowingNoteAction} targetName="showingId" targetId={showing.id} />
+          {showing.leadDeleted ? (
+            <p className="text-charcoal">{ANONYMIZED_LEAD_ERROR}</p>
+          ) : (
+            <NoteForm action={addShowingNoteAction} targetName="showingId" targetId={showing.id} />
+          )}
           {showing.notes.length > 0 && (
             <ul className="mt-4 space-y-3">
               {showing.notes.map((n) => (

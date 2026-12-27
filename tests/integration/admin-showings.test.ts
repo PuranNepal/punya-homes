@@ -181,3 +181,15 @@ describe("getShowingDetail", () => {
     expect(await getShowingDetail(db, "nope")).toBeNull();
   });
 });
+
+describe("addShowingNote on an anonymized lead", () => {
+  test("is rejected and writes nothing", async () => {
+    const { leadId, showingId } = await seedShowing("2027-01-06");
+    await db.activity.create({ data: { leadId, kind: "deleted", summary: "Personal information deleted on request", actor: "a@example.test" } });
+    const before = await db.activity.count({ where: { leadId } });
+    const result = await addShowingNote(db, "a@example.test", showingId, "Hello", new Date("2026-12-27T18:00:00Z"));
+    expect(result).toEqual({ ok: false, error: "This person's information was deleted. Notes and tasks can't be added." });
+    expect(await db.activity.count({ where: { leadId } })).toBe(before);
+    expect((await getShowingDetail(db, showingId))?.leadDeleted).toBe(true);
+  });
+});

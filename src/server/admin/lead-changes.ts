@@ -1,10 +1,17 @@
 // Pure module (no `server-only`): imported by server actions and integration tests.
 // Every function that changes state does so in one transaction with its Activity/AuditLog rows.
-import type { LeadStatus, PrismaClient } from "@/generated/prisma/client";
+import type { LeadStatus, Prisma, PrismaClient } from "@/generated/prisma/client";
 import { LEAD_STATUS_LABEL } from "@/domain/admin-labels";
 import { parseYmd } from "./leads";
 
 export type ChangeResult = { ok: true } | { ok: false; error: string };
+
+export const ANONYMIZED_LEAD_ERROR = "This person's information was deleted. Notes and tasks can't be added.";
+
+/** A lead whose data was deleted on request: completeDeletionRequest leaves an Activity of kind "deleted". */
+export async function isAnonymizedLead(db: PrismaClient | Prisma.TransactionClient, leadId: string): Promise<boolean> {
+  return (await db.activity.count({ where: { leadId, kind: "deleted" } })) > 0;
+}
 
 export const NOTE_MAX = 2000;
 export const TASK_TITLE_MAX = 200;
@@ -67,6 +74,7 @@ export async function addLeadNote(
     if (!(await tx.lead.findUnique({ where: { id: leadId }, select: { id: true } }))) {
       return { ok: false, error: "That lead no longer exists." } as const;
     }
+    if (await isAnonymizedLead(tx, leadId)) return { ok: false, error: ANONYMIZED_LEAD_ERROR } as const;
     await tx.activity.create({ data: { leadId, kind: "note", summary: text, actor, createdAt: now } });
     return { ok: true } as const;
   });
@@ -88,6 +96,7 @@ export async function addFollowUpTask(
     if (!(await tx.lead.findUnique({ where: { id: leadId }, select: { id: true } }))) {
       return { ok: false, error: "That lead no longer exists." } as const;
     }
+    if (await isAnonymizedLead(tx, leadId)) return { ok: false, error: ANONYMIZED_LEAD_ERROR } as const;
     await tx.followUpTask.create({
       data: { leadId, title, dueDate: dueDate === "" ? null : dueDate, createdBy: actor, createdAt: now },
     });

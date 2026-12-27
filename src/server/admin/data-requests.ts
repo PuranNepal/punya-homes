@@ -91,6 +91,11 @@ export async function completeDeletionRequest(
         where: { leadId },
         data: { message: null, preferences: Prisma.DbNull, savedListings: Prisma.DbNull },
       });
+      // Nobody should still be asked to contact this person about an open showing.
+      await tx.showingRequest.updateMany({
+        where: { inquiry: { leadId }, status: { in: ["REQUESTED", "CONTACTED", "SCHEDULED"] } },
+        data: { status: "CANCELLED" },
+      });
       await tx.consentRecord.updateMany({ where: { leadId }, data: { ipHash: null } });
       await tx.activity.deleteMany({ where: { leadId } });
       await tx.followUpTask.deleteMany({ where: { leadId } });

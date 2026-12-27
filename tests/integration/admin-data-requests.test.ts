@@ -111,6 +111,22 @@ async function seedFullRecord() {
 }
 
 describe("completeDeletionRequest", () => {
+  test("open showing requests are cancelled; finished ones are left alone", async () => {
+    const { leadId, requestId, showingId } = await seedFullRecord();
+    const doneInquiry = await db.inquiry.create({
+      data: { leadId, type: "SHOWING_REQUEST", listingId: "demo-0001", submissionToken: "dr-done" },
+    });
+    const done = await db.showingRequest.create({
+      data: { inquiryId: doneInquiry.id, preferredDate: "2026-12-01", preferredTime: "morning", status: "COMPLETED" },
+    });
+    expect((await db.showingRequest.findUniqueOrThrow({ where: { id: showingId } })).status).toBe("REQUESTED");
+
+    expect(await completeDeletionRequest(db, ACTOR, requestId, NOW)).toBe("completed");
+
+    expect((await db.showingRequest.findUniqueOrThrow({ where: { id: showingId } })).status).toBe("CANCELLED");
+    expect((await db.showingRequest.findUniqueOrThrow({ where: { id: done.id } })).status).toBe("COMPLETED");
+  });
+
   test("removes every piece of personal data in one go", async () => {
     const { leadId, subscriberId, requestId, showingId } = await seedFullRecord();
     expect(await db.savedSearch.count({ where: { subscriberId } })).toBe(2);

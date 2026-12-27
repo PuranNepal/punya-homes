@@ -8,7 +8,9 @@ import { TaskList } from "@/components/admin/TaskList";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { INQUIRY_TYPE_LABEL, LEAD_STATUS_LABEL, SHOWING_STATUS_LABEL } from "@/domain/admin-labels";
+import { isValidRecordId } from "@/domain/admin-ids";
 import { LeadStatus } from "@/generated/prisma/client";
+import { ANONYMIZED_LEAD_ERROR } from "@/server/admin/lead-changes";
 import { requireAdmin } from "@/server/admin/session";
 import { getLeadDetail } from "@/server/admin/leads";
 import { getDb } from "@/server/db/client";
@@ -61,6 +63,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default async function AdminLeadDetailPage({ params }: PageProps<"/admin/leads/[id]">) {
   await requireAdmin();
   const { id } = await params;
+  if (!isValidRecordId(id)) notFound();
   const lead = await getLeadDetail(getDb(), id);
   if (!lead) notFound();
   const notes = lead.activities.filter((a) => a.kind === "note");
@@ -195,7 +198,11 @@ export default async function AdminLeadDetailPage({ params }: PageProps<"/admin/
       </Section>
 
       <Section title="Notes">
-        <NoteForm action={addNoteAction} targetName="leadId" targetId={lead.id} />
+        {lead.deleted ? (
+          <p className="text-charcoal">{ANONYMIZED_LEAD_ERROR}</p>
+        ) : (
+          <NoteForm action={addNoteAction} targetName="leadId" targetId={lead.id} />
+        )}
         {notes.length > 0 && (
           <ul className="mt-4 space-y-3">
             {notes.map((n) => (
@@ -211,7 +218,11 @@ export default async function AdminLeadDetailPage({ params }: PageProps<"/admin/
       </Section>
 
       <Section title="Follow-up tasks">
-        <TaskList leadId={lead.id} tasks={lead.tasks} />
+        {lead.deleted ? (
+          <p className="text-charcoal">{ANONYMIZED_LEAD_ERROR}</p>
+        ) : (
+          <TaskList leadId={lead.id} tasks={lead.tasks} />
+        )}
       </Section>
 
       <Section title="Timeline">
