@@ -16,6 +16,17 @@ const strictBoolean = z.preprocess(
 const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
   z.preprocess(emptyToUndefined, z.enum(values).optional());
 
+/** Comma-separated emails: trimmed, lowercased, deduplicated; each must be a valid email. Empty/unset gives []. */
+const emailList = z.preprocess(
+  (v) => {
+    if (v === undefined || v === null || v === "") return [];
+    if (typeof v !== "string") return v;
+    const parts = v.split(",").map((p) => p.trim().toLowerCase()).filter((p) => p !== "");
+    return [...new Set(parts)];
+  },
+  z.array(z.email()),
+);
+
 const schema = z.object({
   APP_MODE: z.preprocess(emptyToUndefined, z.enum(["development", "production"]).default("development")),
   PROPERTY_DATA_PROVIDER: z.preprocess(
@@ -42,6 +53,7 @@ const schema = z.object({
   EMAIL_PROVIDER: optionalEnum(["file", "none"] as const),
   EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().default("Punya Homes <no-reply@punyahomes.invalid>")),
   AGENT_NOTIFICATION_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
+  ADMIN_EMAILS: emailList,
   DATABASE_POOL_MAX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).optional()),
   // Set by Next.js itself: "development" under `next dev`, "production" under `next start`.
   NODE_ENV: z.preprocess(emptyToUndefined, z.string().optional()),
@@ -71,6 +83,8 @@ export type AppEnv = {
   EMAIL_FROM: string;
   /** Where agent notification emails go. Unset = notifications are skipped. */
   AGENT_NOTIFICATION_EMAIL: string | undefined;
+  /** Only these emails can sign in to /admin. Empty = nobody can. */
+  ADMIN_EMAILS: string[];
   /**
    * Max Postgres connections per process. Development defaults to 1: the local `prisma dev`
    * database corrupts under concurrent connections. Unset in production = the driver default.
@@ -125,6 +139,7 @@ export function parseEnv(raw: Record<string, string | undefined>): AppEnv {
     EMAIL_PROVIDER: d.EMAIL_PROVIDER ?? (isDevServer(d) ? "file" : "none"),
     EMAIL_FROM: d.EMAIL_FROM,
     AGENT_NOTIFICATION_EMAIL: d.AGENT_NOTIFICATION_EMAIL,
+    ADMIN_EMAILS: d.ADMIN_EMAILS,
     DATABASE_POOL_MAX: d.DATABASE_POOL_MAX ?? (d.APP_MODE === "development" ? 1 : undefined),
     NODE_ENV: d.NODE_ENV,
     SITE_URL: d.SITE_URL,

@@ -13,6 +13,7 @@ async function clean() {
   await db.activity.deleteMany();
   await db.showingRequest.deleteMany();
   await db.inquiry.deleteMany();
+  await db.followUpTask.deleteMany();
   await db.lead.deleteMany();
 }
 

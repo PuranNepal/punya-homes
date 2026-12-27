@@ -14,6 +14,7 @@ function issuesOf(raw: Record<string, string | undefined>): string[] {
 describe("parseEnv", () => {
   test("empty env yields safe defaults", () => {
     expect(parseEnv({})).toEqual({
+      ADMIN_EMAILS: [],
       APP_MODE: "development",
       PROPERTY_DATA_PROVIDER: "mock",
       IDX_INTEGRATION_KIND: undefined,
@@ -109,5 +110,18 @@ describe("parseEnv", () => {
 
   test("every bad key is reported", () => {
     expect(issuesOf({ APP_MODE: "prod", LAUNCH_APPROVED: "yes" })).toHaveLength(2);
+  });
+});
+
+describe("ADMIN_EMAILS", () => {
+  test("ADMIN_EMAILS parses, trims, lowercases and dedupes", () => {
+    expect(parseEnv({ ADMIN_EMAILS: " Admin@Example.test, admin@example.test ,b@example.test" }).ADMIN_EMAILS)
+      .toEqual(["admin@example.test", "b@example.test"]);
+    expect(parseEnv({}).ADMIN_EMAILS).toEqual([]);
+    expect(parseEnv({ ADMIN_EMAILS: "" }).ADMIN_EMAILS).toEqual([]);
+  });
+
+  test("ADMIN_EMAILS rejects a non-email entry", () => {
+    expect(() => parseEnv({ ADMIN_EMAILS: "admin@example.test,nope" })).toThrow(/ADMIN_EMAILS/);
   });
 });

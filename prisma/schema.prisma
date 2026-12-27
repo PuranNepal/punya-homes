@@ -66,6 +66,7 @@ model Lead {
   inquiries       Inquiry[]
   activities      Activity[]
   consents        ConsentRecord[]
+  tasks           FollowUpTask[]
 
   @@index([phoneNormalized])
 }
@@ -96,15 +97,70 @@ model ShowingRequest {
   status        ShowingStatus @default(REQUESTED)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+  activities    Activity[]
 }
 
 model Activity {
+  id               String          @id @default(cuid())
+  leadId           String
+  lead             Lead            @relation(fields: [leadId], references: [id])
+  kind             String
+  summary          String
+  actor            String?
+  showingRequestId String?
+  showingRequest   ShowingRequest? @relation(fields: [showingRequestId], references: [id])
+  createdAt        DateTime        @default(now())
+}
+
+model AdminSignInToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  email     String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model AdminSession {
   id        String   @id @default(cuid())
-  leadId    String
-  lead      Lead     @relation(fields: [leadId], references: [id])
-  kind      String
-  summary   String
+  tokenHash String   @unique
+  email     String
+  expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model FollowUpTask {
+  id          String    @id @default(cuid())
+  leadId      String
+  lead        Lead      @relation(fields: [leadId], references: [id])
+  title       String
+  dueDate     String? /// YYYY-MM-DD
+  completedAt DateTime?
+  createdBy   String
+  createdAt   DateTime  @default(now())
+
+  @@index([leadId])
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actor      String
+  action     String
+  targetType String
+  targetId   String?
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model ConsentRecord {
