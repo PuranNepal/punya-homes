@@ -12,7 +12,7 @@ import { LeadStatus } from "@/generated/prisma/client";
 import { requireAdmin } from "@/server/admin/session";
 import { getLeadDetail } from "@/server/admin/leads";
 import { getDb } from "@/server/db/client";
-import { setStatusAction } from "./actions";
+import { addNoteAction, setStatusAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Lead", robots: { index: false, follow: false } };
@@ -195,7 +195,7 @@ export default async function AdminLeadDetailPage({ params }: PageProps<"/admin/
       </Section>
 
       <Section title="Notes">
-        <NoteForm leadId={lead.id} />
+        <NoteForm action={addNoteAction} targetName="leadId" targetId={lead.id} />
         {notes.length > 0 && (
           <ul className="mt-4 space-y-3">
             {notes.map((n) => (

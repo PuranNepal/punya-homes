@@ -9,6 +9,14 @@ export type ChangeResult = { ok: true } | { ok: false; error: string };
 export const NOTE_MAX = 2000;
 export const TASK_TITLE_MAX = 200;
 
+/** Shared by lead notes and showing notes: trimmed text, or the message to show the admin. */
+export function validateNoteBody(body: string): { ok: true; text: string } | { ok: false; error: string } {
+  const text = body.trim();
+  if (text.length === 0) return { ok: false, error: "Please write a note." };
+  if (text.length > NOTE_MAX) return { ok: false, error: "Notes can be up to 2000 characters." };
+  return { ok: true, text };
+}
+
 export async function setLeadStatus(
   db: PrismaClient,
   actor: string,
@@ -52,9 +60,9 @@ export async function addLeadNote(
   body: string,
   now: Date,
 ): Promise<ChangeResult> {
-  const text = body.trim();
-  if (text.length === 0) return { ok: false, error: "Please write a note." };
-  if (text.length > NOTE_MAX) return { ok: false, error: "Notes can be up to 2000 characters." };
+  const checked = validateNoteBody(body);
+  if (!checked.ok) return checked;
+  const text = checked.text;
   return db.$transaction(async (tx) => {
     if (!(await tx.lead.findUnique({ where: { id: leadId }, select: { id: true } }))) {
       return { ok: false, error: "That lead no longer exists." } as const;

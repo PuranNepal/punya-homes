@@ -1,13 +1,22 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { addNoteAction, type LeadFormState } from "@/app/admin/(protected)/leads/[id]/actions";
 import { Button } from "@/components/ui/Button";
 
-const IDLE: LeadFormState = { status: "idle" };
+export type NoteFormState = { status: "idle" } | { status: "saved" } | { status: "error"; error: string };
 
-export function NoteForm({ leadId }: { leadId: string }) {
-  const [state, action, pending] = useActionState(addNoteAction, IDLE);
+const IDLE: NoteFormState = { status: "idle" };
+
+type Props = {
+  /** The server action that saves the note (lead notes and showing notes use different ones). */
+  action: (prev: NoteFormState, formData: FormData) => Promise<NoteFormState>;
+  /** Name and value of the hidden field that tells the action what the note belongs to. */
+  targetName: string;
+  targetId: string;
+};
+
+export function NoteForm({ action: saveNote, targetName, targetId }: Props) {
+  const [state, action, pending] = useActionState(saveNote, IDLE);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state.status === "saved") formRef.current?.reset();
@@ -15,7 +24,7 @@ export function NoteForm({ leadId }: { leadId: string }) {
   const error = state.status === "error" ? state.error : null;
   return (
     <form ref={formRef} action={action} className="space-y-2">
-      <input type="hidden" name="leadId" value={leadId} />
+      <input type="hidden" name={targetName} value={targetId} />
       <label htmlFor="note-body" className="text-sm font-medium text-charcoal">
         Add a note
       </label>
