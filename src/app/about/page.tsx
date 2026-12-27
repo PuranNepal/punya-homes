@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AboutSections } from "@/components/about/AboutSections";
 import { getEnv } from "@/server/config/env";
-import { getSiteSettings } from "@/server/settings/site-settings";
+import { getSiteSettings } from "@/server/settings/settings-store";
 
 export const metadata: Metadata = {
   title: "About Punya | Punya Homes",

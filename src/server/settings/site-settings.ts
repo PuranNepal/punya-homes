@@ -1,5 +1,5 @@
 // Pure module: imported by the proxy and by tests.
-import { SITE_DEFAULTS, type SiteSettings } from "@/config/site-defaults";
+import type { SiteSettings } from "@/config/site-defaults";
 
 export type { SiteSettings };
 
@@ -15,11 +15,6 @@ const REQUIRED_FOR_PUBLIC: RequiredPublicSetting[] = [
   "agentLicensedName",
   "idxDisclaimerText",
 ];
-
-/** Phase 1: typed defaults. Phase 6 layers admin-edited values from the database on top. */
-export async function getSiteSettings(): Promise<SiteSettings> {
-  return SITE_DEFAULTS;
-}
 
 /** Settings that must be non-blank before the site may be public. */
 export function missingPublicSettings(s: SiteSettings): RequiredPublicSetting[] {

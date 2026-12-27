@@ -8,6 +8,7 @@ export function register(): void {
   assertStartupConfig(env);
 
   if (env.PUBLIC_ACCESS === "public") {
+    // Startup check on the typed defaults only; the proxy checks the live (database) settings on each request.
     const access = resolveAccess(env, SITE_DEFAULTS);
     if (!access.isPublic) {
       console.warn(

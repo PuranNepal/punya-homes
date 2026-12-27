@@ -6,7 +6,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { resolveAccess } from "@/server/config/access";
 import { getEnv } from "@/server/config/env";
-import { getSiteSettings } from "@/server/settings/site-settings";
+import { getSiteSettings } from "@/server/settings/settings-store";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });

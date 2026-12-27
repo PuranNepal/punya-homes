@@ -4,7 +4,7 @@ import { getEnv } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
 import { getEmailProvider } from "@/server/email/email-provider";
 import { getSigningSecret } from "@/server/security/signing-secret";
-import { getSiteSettings } from "@/server/settings/site-settings";
+import { getSiteSettings } from "@/server/settings/settings-store";
 import { processOutbox, type ProcessOutboxResult } from "./process-outbox";
 
 export { processOutbox };

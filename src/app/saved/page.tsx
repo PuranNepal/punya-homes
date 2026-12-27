@@ -3,7 +3,7 @@ import { SavedHomesView } from "@/components/saved/SavedHomesView";
 import { Container } from "@/components/ui/Container";
 import { getEnv } from "@/server/config/env";
 import { getSigningSecret, issueFormToken } from "@/server/security/form-token";
-import { getSiteSettings } from "@/server/settings/site-settings";
+import { getSiteSettings } from "@/server/settings/settings-store";
 
 export const metadata: Metadata = {
   title: "Saved homes | Punya Homes",

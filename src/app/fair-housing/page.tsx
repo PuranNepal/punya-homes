@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ContentPage } from "@/components/content/ContentPage";
 import { FAIR_HOUSING_SECTIONS, LEGAL_REVIEW_NOTICE } from "@/content/legal";
-import { getSiteSettings } from "@/server/settings/site-settings";
+import { getSiteSettings } from "@/server/settings/settings-store";
 
 export const metadata: Metadata = {
   title: "Fair Housing | Punya Homes",

@@ -7,7 +7,7 @@ import { getEnv } from "@/server/config/env";
 import type { Listing } from "@/domain/listing";
 import { getListingService } from "@/server/listings/listing-service";
 import { DemoDataUnavailableError } from "@/server/listings/mock/demo-source";
-import { getSiteSettings } from "@/server/settings/site-settings";
+import { getSiteSettings } from "@/server/settings/settings-store";
 
 /** Featured homes; an empty list (not a crash) when demo data is unavailable. */
 async function loadFeatured(): Promise<Listing[]> {

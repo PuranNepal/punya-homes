@@ -1,11 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SITE_DEFAULTS } from "@/config/site-defaults";
 import PrivacyPage from "@/app/privacy/page";
 import TermsPage from "@/app/terms/page";
 import FairHousingPage from "@/app/fair-housing/page";
 import AccessibilityPage from "@/app/accessibility/page";
 import BuyPage from "@/app/buy/page";
+
+vi.mock("@/server/settings/settings-store", () => ({ getSiteSettings: async () => SITE_DEFAULTS }));
 
 const LEGAL = [
   ["Privacy Policy", PrivacyPage],

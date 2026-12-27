@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MARKETS } from "@/config/markets";
 import { SITE_DEFAULTS } from "@/config/site-defaults";
-import { getSiteSettings, missingPublicSettings } from "@/server/settings/site-settings";
+import { missingPublicSettings } from "@/server/settings/site-settings";
 
 const FEATURED = [
   "Nashville",
@@ -59,9 +59,5 @@ describe("site settings", () => {
       idxDisclaimerText: "Disclaimer",
     };
     expect(missingPublicSettings(s)).toEqual(["brokeragePhone"]);
-  });
-
-  test("getSiteSettings returns the defaults in Phase 1", async () => {
-    expect(await getSiteSettings()).toEqual(SITE_DEFAULTS);
   });
 });

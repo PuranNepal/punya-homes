@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SITE_DEFAULTS } from "@/config/site-defaults";
 import { decideAccess, resolveAccess } from "@/server/config/access";
 import { getEnv } from "@/server/config/env";
+import { getSiteSettings } from "@/server/settings/settings-store";
 
 /**
  * Private-preview gate. Runs on every request (pages, assets, images).
- * Phase 1 uses default settings; Phase 6 passes cached admin-edited settings.
+ * Reads the live settings (admin overrides over the defaults), cached for 30 seconds. If the
+ * database cannot be read, the defaults apply and the site stays private.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const env = getEnv();
   const decision = decideAccess(
     {
@@ -17,7 +18,7 @@ export function proxy(request: NextRequest) {
       devServer: process.env.NODE_ENV === "development",
     },
     env,
-    resolveAccess(env, SITE_DEFAULTS),
+    resolveAccess(env, await getSiteSettings()),
   );
 
   switch (decision.action) {

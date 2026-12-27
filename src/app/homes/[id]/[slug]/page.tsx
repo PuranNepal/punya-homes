@@ -15,7 +15,7 @@ import { decodeListingId, formatPrice, formatStatus, listingPath, listingSlug } 
 import { getEnv } from "@/server/config/env";
 import { getListingService } from "@/server/listings/listing-service";
 import { getSigningSecret, issueFormToken } from "@/server/security/form-token";
-import { getSiteSettings } from "@/server/settings/site-settings";
+import { getSiteSettings } from "@/server/settings/settings-store";
 
 const TABS: FormTab[] = [
   { id: "showing", label: "Schedule a Showing", kind: "showing" },

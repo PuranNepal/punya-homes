@@ -12,7 +12,7 @@ import { getEmailProvider } from "@/server/email/email-provider";
 import { getSigningSecret } from "@/server/security/form-token";
 import { clientIp, hashIp } from "@/server/security/ip";
 import { createMemoryRateLimiter } from "@/server/security/rate-limit";
-import { getSiteSettings } from "@/server/settings/site-settings";
+import { getSiteSettings } from "@/server/settings/settings-store";
 
 export type SignInState = { status: "idle" } | { status: "sent" };
 
