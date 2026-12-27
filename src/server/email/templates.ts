@@ -266,3 +266,17 @@ export function searchAlertEmail(d: SearchAlertData, settings: SiteSettings): Bu
     headers: { "List-Unsubscribe": `<${d.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
   };
 }
+
+/** Sent when an admin asks for a sign-in link. The link is single-use and short-lived. */
+export function adminSignInEmail(d: { url: string }, settings: SiteSettings): Built {
+  const { text, html } = render(
+    "Your admin sign-in link",
+    ["Use this link to sign in to the Punya Homes admin area. It expires in 15 minutes and works once."],
+    [],
+    null,
+    settings,
+    [{ label: "Sign in", url: d.url }],
+    ["If you didn't ask to sign in, you can ignore this email."],
+  );
+  return { subject: "Your Punya Homes admin sign-in link", text, html, tag: "admin_sign_in" };
+}
