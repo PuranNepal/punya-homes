@@ -1,6 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
+vi.mock("@/server/settings/settings-store", async () => ({
+  getSiteSettings: async () => (await import("@/config/site-defaults")).SITE_DEFAULTS,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
   usePathname: () => "/contact",

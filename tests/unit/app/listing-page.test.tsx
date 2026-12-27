@@ -14,6 +14,9 @@ const redirect = vi.fn((path: string) => {
 const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
 });
+vi.mock("@/server/settings/settings-store", async () => ({
+  getSiteSettings: async () => (await import("@/config/site-defaults")).SITE_DEFAULTS,
+}));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => redirect(path),
   notFound: () => notFound(),
