@@ -62,7 +62,7 @@ Local environment: Windows, Node 24, pnpm, Docker. PostgreSQL runs in Docker.
 ## 5. Design
 
 ### 5.1 Stack (from ARCHITECTURE.md, unchanged)
-Next.js (App Router, current stable) · React · TypeScript strict · Tailwind CSS · PostgreSQL + Prisma · Zod · Auth.js (**admin sign-in only**) · Vitest + Testing Library · Playwright · Docker Compose (Postgres + Mailpit).
+Next.js (App Router, current stable) · React · TypeScript strict · Tailwind CSS · PostgreSQL + Prisma · Zod · in-house emailed sign-in links (**admin only**; replaces Auth.js, see §5.9) · Vitest + Testing Library · Playwright · Docker Compose (Postgres + Mailpit).
 
 ### 5.2 Modes and configuration
 
@@ -172,7 +172,7 @@ Shared rules:
 
 ### 5.9 Admin dashboard
 
-- Sign-in: Auth.js email link, restricted to `ADMIN_EMAILS`. In dev the link arrives in Mailpit. Sessions are database-backed with secure cookies. Every `/admin` route and admin action checks the role on the server. Includes sign-out.
+- Sign-in: an emailed one-time link restricted to `ADMIN_EMAILS`, built in-house instead of Auth.js (**owner decision, 2026-12-27**: Auth.js 5 is still beta and its Prisma adapter does not support Prisma 7). Only a hash of the link token is stored; it is single use and expires in 15 minutes. Opening the link shows a button, and the button signs in. Sessions are database-backed (12 hours) in an `HttpOnly` cookie. In dev the link is written to `.dev-mail` and shown at `/dev/mail`. Every `/admin` page and admin action calls `requireAdmin()` on the server. Includes sign-out.
 - **Leads:** searchable and filterable table (status, source/type, city, date, has showing); owner's statuses (New, Contacted, Qualified, Showing Requested, Actively Searching, Under Contract, Closed, Inactive). Lead detail shows contact info, all inquiries, property of interest (linked), saved searches, consent records, notes and activity timeline, follow-up tasks, and status changes.
 - **Showing requests:** list with requested date and time; statuses Requested, Contacted, Scheduled, Completed, Cancelled, Declined; follow-up notes.
 - **Website settings** (stored in `SiteSetting`, audit-logged): agent display name, agent licensed name, brokerage name, brokerage phone, agent phone and email, service areas, homepage text (hero, Why Punya, consultation copy), featured locations, disclaimers (IDX, fair housing, privacy notice text and version). **IDX provider configuration** is a read-only status panel showing the provider, kind, whether authorization is confirmed, and which credentials are present (yes/no), never their values. Credentials stay in server env. Editing compliance fields shows a "broker approval required" note.

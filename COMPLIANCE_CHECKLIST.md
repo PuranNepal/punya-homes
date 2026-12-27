@@ -63,7 +63,7 @@ Primary reference to review: the TREC rules on advertising, which we believe are
 | D4 | Marketing consent is opt-in, unchecked by default, and recorded with the consent-text version and a timestamp | ◐ (by design) | |
 | D5 | Commercial email complies with CAN-SPAM (identification, physical address, working unsubscribe) | ☐ | |
 | D6 | **No SMS or auto-dialed calls** without an approved provider and TCPA-compliant written consent. Currently disabled. | ◐ | |
-| D7 | Data deletion and export workflow works and is documented | ☐ | |
+| D7 | Data deletion and export workflow works and is documented | ☐ | Deletion is completed by the admin from `/admin/data-requests` (anonymizes the lead and removes saved searches and the alert subscriber). Export is not built. Pending verification |
 | D8 | Check applicability of the Tennessee Information Protection Act and any other state privacy laws (thresholds may not apply; confirm) | ☐ | |
 | D9 | Cookie and analytics disclosures, if analytics are added | ☐ | |
 | D10 | Showing-request and consultation flows describe buyer-representation agreement requirements accurately (wording approved by broker) | ☐ | |

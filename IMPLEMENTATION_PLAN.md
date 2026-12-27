@@ -33,7 +33,7 @@ The build follows the phase order in the design spec ([§5.14](docs/superpowers/
 | 3 | Property details and inquiry forms: details page, contact panel, similar homes, all forms, lead storage, local CRM and outbox, notification emails | ✅ Done |
 | 4 | Saved homes and saved searches: favorites on the device, `/saved`, save search with email confirmation, alert job, manage and unsubscribe links, deletion request (no buyer accounts) | ✅ Done |
 | 5 | Mortgage calculator and agent profile: calculator, About, Buy a Home, legal placeholder pages (Contact was finished in Phase 3) | ✅ Done |
-| 6 | Admin dashboard: admin sign-in, leads, showings, settings, data requests, dev tools | Not started |
+| 6 | Admin dashboard: admin sign-in, leads, showings, settings, data requests, dev tools | ✅ Done |
 | 7 | IDX readiness: `authorized_idx` skeletons (API and widget), mock widget mode, capability-driven UI checks, activation guide | Not started |
 | 8 | Testing, security review, private staging: headers and CSP, dependency audit, accessibility pass, deployment docs, launch checklist. Staging only after the host is approved (D1) | Not started |
 | 9 | Production integration and launch, only after the approvals in [COMPLIANCE_CHECKLIST.md](COMPLIANCE_CHECKLIST.md) | Not started |
@@ -42,7 +42,7 @@ The build follows the phase order in the design spec ([§5.14](docs/superpowers/
 
 | Service | Needed in | Cost assumption | Status |
 |---|---|---|---|
-| npm packages (Next.js, Prisma, Auth.js, Zod, Tailwind, Vitest, Playwright) | Phase 1+ | Free, open source | OK to use |
+| npm packages (Next.js, Prisma, Zod, Tailwind, Vitest, Playwright) | Phase 1+ | Free, open source | OK to use |
 | Local Postgres via `prisma dev` (no Docker) | Phase 1+ | Free | In use |
 | Map tiles (MapTiler, Stadia, Mapbox, etc.) | Phase 3 (optional) | Free tier possible; check terms | **D2** |
 | Hosting + managed Postgres | Phase 8 | Free or low-cost tier possible | **D1** |
@@ -60,7 +60,7 @@ The build follows the phase order in the design spec ([§5.14](docs/superpowers/
 | D1 | Hosting platform + Postgres host | Pick after IDX vendor terms are known; Vercel + Neon or Render are both reasonable | Owner |
 | D2 | Map tile provider | MapLibre + a free-tier vector tile provider; optional in Phase 3 | Owner |
 | D3 | Production email provider | Postmark or Resend | Owner |
-| D4 | Buyer sign-in method | Magic link (no passwords stored); add Google sign-in later if wanted | Owner |
+| D4 | Buyer sign-in method | **Resolved:** No buyer accounts; admin uses emailed sign-in links (built in-house, 2026-12-27) | Owner |
 | D5 | IDX vendor and kind (API vs. widget) | Gather 2–3 Realtracs-approved vendors and compare against §6 of IDX_INTEGRATION.md | Owner + broker |
 | D6 | CRM | Local CRM first; external only if the brokerage requires or prefers one | Owner + broker |
 | D7 | CAPTCHA / Turnstile | Start with honeypot + rate limit; add Turnstile if spam appears | Dev |

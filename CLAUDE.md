@@ -33,7 +33,7 @@ A buyer lead-generation real estate website for Punya Nepal, REALTOR®, operatin
 
 ## Stack (see ARCHITECTURE.md)
 
-Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL + Prisma · Auth.js (admin sign-in only) · Zod · Vitest + Testing Library + Playwright · Prisma 7 local Postgres (`prisma dev`) for development (Docker Desktop cannot run on this machine without WSL).
+Next.js (App Router) + React + TypeScript (strict) + Tailwind CSS · PostgreSQL + Prisma · in-house emailed sign-in links (admin only) · Zod · Vitest + Testing Library + Playwright · Prisma 7 local Postgres (`prisma dev`) for development (Docker Desktop cannot run on this machine without WSL).
 
 ## Conventions
 

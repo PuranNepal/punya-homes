@@ -78,6 +78,16 @@ On such a server `/dev/mail` is a 404 and the file email provider is off by defa
 - **Alert emails are off in production** until an email provider is chosen (decision D3): with `EMAIL_PROVIDER=none` nothing is sent.
 - `SITE_URL` sets the address used in email links (default `http://localhost:3000`). A production server will not start without it.
 
+## Admin
+
+- The admin area is at `/admin`. Only emails listed in `ADMIN_EMAILS` (comma-separated, in `.env.local`) can sign in. Everyone else sees the same message and no email is written.
+- Sign-in is an emailed one-time link (15 minutes, single use) plus a database session (12 hours). It is built in-house instead of Auth.js (owner decision, 2026-12-27: Auth.js 5 is beta and its Prisma adapter does not support Prisma 7). Opening the link shows a button; the button signs in.
+- In development, request a link at `/admin/sign-in`, then open it from `/dev/mail`.
+- `.dev-mail/` holds the raw sign-in links, so it is for local development only. Never point the file email provider at a shared location.
+- A hosted demo needs a real email provider (decision D3) before anyone can sign in: without one, no sign-in email is sent.
+- **Dev tools** (`/admin/dev`, local dev server only; a 404 anywhere else): run the saved-search alerts, process the email outbox, reseed the demo listings.
+- Running the e2e tests starts the dev server with `ADMIN_EMAILS=admin@example.test`. A dev server that is already running keeps its own settings, so stop it first.
+
 ## Pages with placeholder copy
 
 These pages carry a visible notice in every mode until their wording is approved:

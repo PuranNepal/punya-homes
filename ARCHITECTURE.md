@@ -21,7 +21,7 @@
 | Database | **PostgreSQL** | Reliable, JSON support for search criteria, widely hosted | Recommended |
 | ORM | **Prisma** | Typed schema, migrations, seeding | Recommended |
 | Validation | **Zod** | One schema shared by forms, server, and provider responses | Recommended |
-| Auth | **Auth.js**, email-link sign-in for **admins only** (`ADMIN_EMAILS`). No buyer accounts. | No passwords stored; role-based access | Decided (design §4.2) |
+| Auth | **In-house emailed one-time sign-in link** (15 minutes, single use) and a database session (12 hours), for **admins only** (`ADMIN_EMAILS`). No buyer accounts. Not Auth.js: owner decision 2026-12-27, because Auth.js 5 is still beta and its Prisma adapter does not support Prisma 7. | No passwords stored; only SHA-256 hashes of tokens stored; `requireAdmin()` re-checks the session and `ADMIN_EMAILS` on every admin page and action | Decided (owner, 2026-12-27) |
 | Email | `EmailProvider` interface. Dev: **Mailpit** (local SMTP catcher). Prod: Postmark, Resend, or similar | No real emails in dev | Prod vendor undecided (D3) |
 | Maps | `MapProvider` interface. Rendering with **MapLibre GL JS**; tile source decided later | Open-source renderer; tiles need a licensed provider | Undecided (D2) |
 | Rate limiting | `RateLimiter` interface. Dev: in-memory. Prod: Postgres-backed or Redis | No extra infra until needed | Recommended |
@@ -79,7 +79,7 @@ src/
     leads/                  # lead service, validation, spam, rate limit
     crm/                    # CrmProvider, LocalCrmProvider, outbox worker
     email/                  # EmailProvider + templates
-    auth/                   # Auth.js config, RBAC helpers
+    auth/                   # admin sign-in links, sessions, requireAdmin() (src/server/admin/)
 prisma/
   schema.prisma
   seed/                     # fictional demo listings + generated placeholder images
@@ -158,8 +158,7 @@ Prisma schema to be written in Phase 1–2. The main tables:
 
 | Model | Purpose |
 |---|---|
-| `User`, `Account`, `Session`, `VerificationToken` | Auth.js tables |
-| `User.role` | `ADMIN` only (buyers have no accounts) |
+| `AdminSignInToken`, `AdminSession` | Admin sign-in: hashed one-time link tokens and database sessions (no user table; the admin is identified by an email in `ADMIN_EMAILS`) |
 | `Lead` | A person who contacted us: name, email, phone?, source, status (`new`→`contacted`→`qualified`→`active_client`→`closed`/`archived`), assigned agent |
 | `Inquiry` | One submission: type (`contact`, `property_info`, `question`, `showing_request`, `consultation`, `alert_request`), `ListingRef?`, criteria JSON, message |
 | `ShowingRequest` | Preferred dates and times, listing ref, status |
@@ -192,8 +191,8 @@ Favorites (browser storage) and saved searches store **references, not copies**,
 - HTTPS only in production (HSTS). Security headers include CSP, `frame-ancestors`, `Referrer-Policy`, and `Permissions-Policy`. The CSP is relaxed only for the IDX widget's documented origins.
 - Secrets live only in server env. A lint and CI check rejects `NEXT_PUBLIC_` variables matching secret patterns.
 - Zod validation on every input. Prisma parameterized queries. React escaping by default; no `dangerouslySetInnerHTML` for listing or lead content.
-- Auth.js session cookies are `HttpOnly`, `Secure`, and `SameSite=Lax`. CSRF protection comes from server actions and Auth.js.
-- RBAC: `/admin/**` and admin APIs check `role === 'ADMIN'` on the server, never just in the UI.
+- The admin session cookie (`punya_admin`) is `HttpOnly`, `SameSite=Lax`, scoped to `/admin`, and `Secure` in production. Opening a sign-in link never signs anyone in; a button POSTs it. CSRF protection comes from server actions.
+- `/admin/**` pages and admin actions call `requireAdmin()` on the server, which re-checks the session and that the email is still in `ADMIN_EMAILS`, never just in the UI.
 - Rate limits on all forms and auth endpoints.
 - Personal data minimization. Lead PII is never logged. Admin data export and deletion are recorded in the audit log.
 - Dependency auditing in CI.
